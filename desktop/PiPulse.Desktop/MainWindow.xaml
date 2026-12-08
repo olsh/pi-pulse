@@ -13,6 +13,8 @@
     <Window.Resources>
         <SolidColorBrush x:Key="Muted" Color="#626977" />
         <SolidColorBrush x:Key="Divider" Color="#E9EAF0" />
+        <GridLength x:Key="EnvironmentColumnWidth">96</GridLength>
+        <GridLength x:Key="StatusColumnWidth">94</GridLength>
         <Style x:Key="ColumnLabel" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource Muted}" />
             <Setter Property="FontSize" Value="11" />
@@ -62,8 +64,8 @@
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="96" />
-                                    <ColumnDefinition Width="94" />
+                                    <ColumnDefinition Width="{StaticResource EnvironmentColumnWidth}" />
+                                    <ColumnDefinition Width="{StaticResource StatusColumnWidth}" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Style="{StaticResource ColumnLabel}" Text="SESSION" />
                                 <TextBlock Grid.Column="1" Style="{StaticResource ColumnLabel}" Text="ENVIRONMENT" />
@@ -81,8 +83,8 @@
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="96" />
-                                                    <ColumnDefinition Width="94" />
+                                                    <ColumnDefinition Width="{StaticResource EnvironmentColumnWidth}" />
+                                                    <ColumnDefinition Width="{StaticResource StatusColumnWidth}" />
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}"
                                                            VerticalAlignment="Center"
