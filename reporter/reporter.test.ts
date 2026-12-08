@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {createServer} from "node:http";
 import {tmpdir} from "node:os";
-import {basename, join} from "node:path";
+import {join} from "node:path";
 import {setTimeout as wait} from "node:timers/promises";
 import {test, type TestContext} from "node:test";
 import type {ExtensionAPI} from "@earendil-works/pi-coding-agent";
@@ -69,8 +69,9 @@ test("global extension configuration is opt-in and rejects unsafe URLs", (t) => 
 test("Pi hooks report the title and directory basename, preserve Working across Ask, and survive reload", async (t) => {
     const bodies: Payload[] = [];
     const token = "x".repeat(32);
-    const directory = "pi-pulse % café";
-    const cwd = join(tmpdir(), "private-parent", directory);
+    const rawDirectory = process.platform === "win32" ? "pi-pulse % café" : "pi-pulse % café\\docs";
+    const directory = process.platform === "win32" ? "pi-pulse % café" : "pi-pulse % café\uFF3Cdocs";
+    const cwd = join(tmpdir(), "private-parent", rawDirectory);
     const server = createServer(async (request, response) => {
         assert.equal(request.url, "/v1/snapshot");
         assert.equal(request.headers.authorization, `Bearer ${token}`);
@@ -114,7 +115,7 @@ test("Pi hooks report the title and directory basename, preserve Working across 
     emit("ui_prompt_start", {title: "earlier extension startup dialog"});
     await until(() => bodies.at(-1)?.announce === true);
     assert.equal(bodies[0].state, "ask");
-    assert.equal(bodies[0].title, basename(cwd));
+    assert.equal(bodies[0].title, directory);
     assert.equal(bodies[0].environment, "First label");
     assert.equal(Object.hasOwn(bodies[0], "directory"), false); // legacy JSON payload
     emit("session_start");

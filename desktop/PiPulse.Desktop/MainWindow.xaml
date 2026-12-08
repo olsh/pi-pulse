@@ -107,11 +107,11 @@
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding Environment}"
                                                            ToolTip="{Binding Environment}"
-                                                           VerticalAlignment="Center"
+                                                           VerticalAlignment="Top"
                                                            Foreground="{StaticResource Muted}"
-                                                           TextTrimming="CharacterEllipsis" Margin="0,0,4,0" />
+                                                           TextTrimming="CharacterEllipsis" Margin="0,4,4,0" />
                                                 <Border Grid.Column="2" HorizontalAlignment="Right"
-                                                        VerticalAlignment="Center" Padding="8,4" CornerRadius="12">
+                                                        VerticalAlignment="Top" Padding="8,4" CornerRadius="12">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="Background" Value="#EFF0F4" />

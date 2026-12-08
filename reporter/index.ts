@@ -20,7 +20,8 @@ export default function (pi: ExtensionAPI) {
   const updateWorking = () => reporter?.setWorking(agentWorking || compacting);
   const ensureReporter = (ctx: ExtensionContext) => {
     if (!reporter) {
-      const directory = basename(ctx.cwd);
+      // POSIX permits literal backslashes in basenames; show them without sending a path separator.
+      const directory = basename(ctx.cwd).replaceAll("\\", "\uFF3C");
       folder = directory || "Pi";
       reporter = new Reporter(config, instance, pi.getSessionName() || folder, directory);
       updateWorking();
