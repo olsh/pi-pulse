@@ -88,7 +88,9 @@
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel VerticalAlignment="Center" Margin="0,0,7,0">
                                                     <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}"
-                                                               FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                               FontWeight="SemiBold" TextWrapping="Wrap"
+                                                               TextTrimming="CharacterEllipsis" LineHeight="16"
+                                                               LineStackingStrategy="BlockLineHeight" MaxHeight="48" />
                                                     <TextBlock Text="{Binding DirectorySubtitle}"
                                                                ToolTip="{Binding DirectorySubtitle}"
                                                                Foreground="{StaticResource Muted}" FontSize="11"
