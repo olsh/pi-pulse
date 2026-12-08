@@ -7,25 +7,26 @@ Pi Pulse is a Windows tray panel for Pi coding-agent sessions. It shows **Ready*
 ## Install on one Windows PC
 
 1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.1.0/PiPulse-win-x64.zip), extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose **Exit** to stop the receiver.
-2. In PowerShell on the same PC, install the extension for Pi 1.8.x and start Pi from that shell:
+2. With Pi 1.8.x, install the reporter by running `pi install .` from a checkout of this repository. The published `v0.1.0` reporter does not read the settings file below; if you installed it, remove it with `pi remove git:github.com/olsh/pi-pulse@v0.1.0` before installing from the checkout.
+3. Create `~/.pi/agent/extensions/pi-pulse.json` (under your custom Pi agent directory if you use one):
 
-   ```powershell
-   pi install git:github.com/olsh/pi-pulse@v0.1.0
-   $env:PI_PULSE_URL = 'http://127.0.0.1:47832'
-   $env:PI_PULSE_LABEL = 'Windows host'
-   pi
+   ```json
+   {
+     "url": "http://127.0.0.1:47832",
+     "label": "Windows host"
+   }
    ```
 
-The extension does nothing until `PI_PULSE_URL` is set to a valid receiver origin. Set the variables in each shell or in your own private launcher/profile. Changing the variables in a shell doesn't affect an already running Pi process or desktop app. Use the panel's **Always on top** checkbox to keep it visible.
+4. Start Pi or run `/reload` in an open Pi session. Use the panel's **Always on top** checkbox to keep it visible.
 
 Pi Pulse uses Pi's existing session name (including names from `pi-convo-title` and `/name`), or the project folder name if there isn't one. A prompt from `pi-ask` or another blocking Pi extension dialog temporarily overrides Ready or Working. Pi Pulse submits one Windows notification per Ask; Windows notification settings and Do Not Disturb can suppress it. Reports are best effort, so an Ask may be shown without a notification if the receiver cannot be reached when it is first announced.
 
 ### Configuration
 
-| Variable | Where | Meaning |
+In the global `extensions/pi-pulse.json`, `url` is the receiver origin (no endpoint path): local HTTP or authenticated HTTPS. `label` is optional and defaults to `Local`. The reporter does not send updates without a valid settings file. If upgrading from the environment-based reporter, move `PI_PULSE_URL` and `PI_PULSE_LABEL` into `url` and `label`; the reporter no longer reads those variables. Keep tokens out of the JSON file.
+
+| Environment variable | Where | Meaning |
 | --- | --- | --- |
-| `PI_PULSE_URL` | Reporter | Base origin only (no endpoint path): local HTTP or authenticated HTTPS. |
-| `PI_PULSE_LABEL` | Reporter | Display label, e.g. `Windows guest` or `Guest WSL`; defaults to `Local`. |
 | `PI_PULSE_TOKEN` | Both | Optional for host-only. Required for HTTPS; use the same secret on every reporter and the host. 32–256 printable ASCII characters without spaces. |
 | `PI_PULSE_PORT` | Desktop | Listener port; defaults to `47832`. Update all reporter URLs if changed. |
 | `PI_PULSE_HTTPS_ADDRESS` | Desktop | A specific private IPv4 address assigned to the Windows host's guest-facing interface. Adds HTTPS on this address. |
@@ -60,33 +61,27 @@ The default listener is **IPv4 loopback only**. For guest reports, use a private
 
 ### Verify Windows guest
 
-In the **guest**, install the verified CA certificate in an appropriate Windows Trusted Root Certification Authorities store, unless it is already trusted. In PowerShell 7:
+In the **guest**, install the verified CA certificate in an appropriate Windows Trusted Root Certification Authorities store, unless it is already trusted. Install the reporter from a checkout as above and create the guest's `~/.pi/agent/extensions/pi-pulse.json` with `{"url":"https://<host-dns-name>:47832","label":"Windows guest"}`. Then run in PowerShell 7:
 
 ```powershell
 Test-NetConnection '<host-dns-name>' -Port 47832
 curl.exe --fail --silent --show-error -w "%{http_code}`n" 'https://<host-dns-name>:47832/health'
 $env:NODE_USE_SYSTEM_CA = '1'
-$env:PI_PULSE_URL = 'https://<host-dns-name>:47832'
-node -e "fetch(process.env.PI_PULSE_URL + '/health').then(r => { console.log(r.status); process.exitCode = r.status === 204 ? 0 : 1 }).catch(e => { console.error(e.cause ?? e); process.exitCode = 1 })"
-$env:PI_PULSE_LABEL = 'Windows guest'
+node -e "fetch(process.argv[1]).then(r => { console.log(r.status); process.exitCode = r.status === 204 ? 0 : 1 }).catch(e => { console.error(e.cause ?? e); process.exitCode = 1 })" 'https://<host-dns-name>:47832/health'
 $env:PI_PULSE_TOKEN = Read-Host 'Shared token' -MaskInput
-pi install git:github.com/olsh/pi-pulse@v0.1.0
 pi
 ```
 
 ### Verify WSL inside the guest
 
-Run these **inside the WSL distro**, using Linux `node` and `pi`, not their Windows counterparts:
+Install the reporter **inside the WSL distro** from a checkout as above. Create the distro's `~/.pi/agent/extensions/pi-pulse.json` with `{"url":"https://<host-dns-name>:47832","label":"Guest WSL"}`. Use Linux `node` and `pi`, not their Windows counterparts:
 
 ```bash
 getent ahostsv4 '<host-dns-name>'
 curl --fail --silent --show-error -w '%{http_code}\n' 'https://<host-dns-name>:47832/health'
 export NODE_EXTRA_CA_CERTS=/path/to/verified-root-ca.pem  # Node needs to trust the same CA
-export PI_PULSE_URL='https://<host-dns-name>:47832'
-node -e "fetch(process.env.PI_PULSE_URL + '/health').then(r => { console.log(r.status); process.exitCode = r.status === 204 ? 0 : 1 }).catch(e => { console.error(e.cause ?? e); process.exitCode = 1 })"
-export PI_PULSE_LABEL='Guest WSL'
+node -e "fetch(process.argv[1]).then(r => { console.log(r.status); process.exitCode = r.status === 204 ? 0 : 1 }).catch(e => { console.error(e.cause ?? e); process.exitCode = 1 })" 'https://<host-dns-name>:47832/health'
 read -rs -p 'Shared token: ' PI_PULSE_TOKEN; printf '\n'; export PI_PULSE_TOKEN
-pi install git:github.com/olsh/pi-pulse@v0.1.0
 pi
 ```
 
@@ -94,7 +89,7 @@ For `curl`, install the CA in the distro's trust store or add `--cacert /path/to
 
 ### Troubleshooting
 
-- **Host: no row.** Try `curl.exe -i http://127.0.0.1:47832/health`. If that works, check `pi list`, the variables in the shell that actually launched Pi, and the shared token if the desktop has one. Allow up to five seconds after starting or reconnecting.
+- **Host: no row.** Try `curl.exe -i http://127.0.0.1:47832/health`. If that works, check `pi list` and `~/.pi/agent/extensions/pi-pulse.json`, then run `/reload`. If the desktop uses a shared token, the Pi process must have the same `PI_PULSE_TOKEN` at launch. Allow up to five seconds after starting or reconnecting.
 - **Guest/WSL: timeout or refused.** Check resolution and route independently in each environment. The host has to listen on its guest-facing IP, not the guest IP. Check the exact firewall scope and source address. WSL can use a different route and resolver from Windows.
 - **TLS fails.** Check expiry, certificate chain and hostname/IP SAN. If `curl` works but the Node check fails, fix Node's trust configuration. Don't disable certificate verification.
 - **Health works but nothing appears.** `/health` does not check auth. Confirm the identical token is present in both app process environments. HTTPS configuration does not make the local URL an HTTPS endpoint.

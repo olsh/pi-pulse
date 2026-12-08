@@ -1,8 +1,9 @@
 # Manual smoke checklist
 
 Use disposable Pi sessions and generic display labels. Start Pi Pulse, install
-the reporter in both terminals, and set the same host receiver URL. Install
-`pi-ask` in the terminal that will request input. Use Pi 1.8.x.
+the reporter, and set the host receiver URL in `~/.pi/agent/extensions/pi-pulse.json`
+for both sessions. Install `pi-ask` for the session that will request input.
+Use Pi 1.8.x.
 
 1. Start both sessions. Check that two rows appear with project folder names,
    even if both folders are the same. Rename a session with `/name` and confirm

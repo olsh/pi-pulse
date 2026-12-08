@@ -1,4 +1,4 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { randomUUID } from "node:crypto";
 import { basename } from "node:path";
 import { Reporter, readConfig, type Instance } from "./reporter.ts";
@@ -7,7 +7,7 @@ const instanceKey = Symbol.for("olsh.pi-pulse.v1.instance");
 const globals = globalThis as typeof globalThis & { [instanceKey]?: Instance };
 
 export default function (pi: ExtensionAPI) {
-  const config = readConfig(process.env);
+  const config = readConfig(getAgentDir(), process.env.PI_PULSE_TOKEN);
   if (!config) return;
 
   // Pi can recreate the extension runtime on /reload, /new and /resume.

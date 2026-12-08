@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { basename } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import extension from "./index.ts";
 import { displayText, readConfig, Reporter } from "./reporter.ts";
@@ -18,17 +20,37 @@ async function until(check: () => boolean) {
   assert.ok(check(), "expected reporter update");
 }
 
-test("configuration is opt-in and remote URLs require HTTPS and a token", () => {
+function temporaryAgentDir(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), "pi-pulse-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "extensions"));
+  const write = (json: string) => writeFileSync(join(dir, "extensions", "pi-pulse.json"), json);
+  return { dir, write, configure: (settings: object) => write(JSON.stringify(settings)) };
+}
+
+test("global extension configuration is opt-in and remote URLs require HTTPS and an environment token", (t) => {
+  const { dir, write, configure } = temporaryAgentDir(t);
   const token = "x".repeat(32);
-  assert.equal(readConfig({}), undefined);
-  for (const url of ["bad", "http://192.168.0.1:47832", "http://user@localhost", "http://127.0.0.1/private",
-    "https://guest.test", "http://localhost/?key=hidden", "file:///tmp"]) {
-    assert.equal(readConfig({ PI_PULSE_URL: url }), undefined, url);
+  assert.equal(readConfig(dir), undefined);
+  for (const json of ["{", "null", "[]", "{}", '{"url":123}', '{"url":"http://localhost","label":42}']) {
+    write(json);
+    assert.equal(readConfig(dir), undefined, json);
   }
-  const local = readConfig({ PI_PULSE_URL: "http://127.0.0.1:47832", PI_PULSE_LABEL: "  Windows\nHost  " });
+  for (const url of ["bad", "http://192.168.0.1:47832", "http://user@localhost", "http://127.0.0.1/private",
+    "http://localhost/?key=hidden", "http://localhost/#anchor", "file:///tmp"]) {
+    configure({ url });
+    assert.equal(readConfig(dir, token), undefined, url);
+  }
+  configure({ url: "http://127.0.0.1:47832", label: "  Windows\nHost  " });
+  const local = readConfig(dir);
   assert.equal(local?.environment, "Windows Host");
-  assert.equal(local?.endpoint.pathname, "/v1/snapshot");
-  assert.equal(readConfig({ PI_PULSE_URL: "https://host.test:47832", PI_PULSE_TOKEN: token })?.token, token);
+  assert.equal(local?.endpoint.href, "http://127.0.0.1:47832/v1/snapshot");
+  configure({ url: "https://host.test:47832", token });
+  assert.equal(readConfig(dir), undefined);
+  assert.equal(readConfig(dir, "short"), undefined);
+  const remote = readConfig(dir, token);
+  assert.equal(remote?.token, token);
+  assert.equal(remote?.environment, "Local");
   assert.equal(displayText("a😀", 2), "a");
 });
 
@@ -46,9 +68,9 @@ test("Pi hooks preserve Working across Ask, read Pi's title, and preserve instan
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   assert.ok(address && typeof address !== "string");
-  for (const [key, value] of Object.entries({
-    PI_PULSE_URL: `http://127.0.0.1:${address.port}`, PI_PULSE_TOKEN: token,
-  })) {
+  const { dir, configure } = temporaryAgentDir(t);
+  const url = `http://127.0.0.1:${address.port}`;
+  for (const [key, value] of Object.entries({ PI_CODING_AGENT_DIR: dir, PI_PULSE_TOKEN: token })) {
     const original = process.env[key];
     process.env[key] = value;
     t.after(() => {
@@ -68,11 +90,15 @@ test("Pi hooks preserve Working across Ask, read Pi's title, and preserve instan
     assert.equal(handlers.get(name)?.(event, { cwd: process.cwd() }), undefined, name);
   t.after(() => emit("session_shutdown"));
   extension(fakePi as unknown as ExtensionAPI);
+  assert.equal(handlers.size, 0);
+  configure({ url, label: "First label" });
+  extension(fakePi as unknown as ExtensionAPI);
 
   emit("ui_prompt_start", { title: "earlier extension startup dialog" });
   await until(() => bodies.at(-1)?.announce === true);
   assert.equal(bodies[0].state, "ask");
   assert.equal(bodies[0].title, basename(process.cwd()));
+  assert.equal(bodies[0].environment, "First label");
   emit("session_start");
   await wait(25);
   assert.ok(bodies.every(body => body.state === "ask"));
@@ -97,12 +123,14 @@ test("Pi hooks preserve Working across Ask, read Pi's title, and preserve instan
   emit("session_info_changed", { name: title });
   await until(() => bodies.at(-1)?.title === title);
   emit("session_shutdown");
+  configure({ url, label: "Reloaded label" });
   extension(fakePi as unknown as ExtensionAPI);
   const before = bodies.length;
   emit("session_start");
   await until(() => bodies.length > before);
   assert.equal(bodies.at(-1)?.instanceId, bodies[0].instanceId);
   assert.equal(bodies.at(-1)?.title, title);
+  assert.equal(bodies.at(-1)?.environment, "Reloaded label");
   assert.ok(bodies.every((body, index) => index === 0 || Number(body.sequence) > Number(bodies[index - 1].sequence)));
 
   emit("ui_prompt_start");

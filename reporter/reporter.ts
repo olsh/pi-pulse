@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { join } from "node:path";
 
 export type Config = { endpoint: URL; environment: string; token?: string };
 export type Instance = { id: string; sequence: number; askId: number };
@@ -9,12 +11,14 @@ export function displayText(value: string, max: number): string {
   return value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, max).replace(/[\uD800-\uDBFF]$/u, "");
 }
 
-export function readConfig(env: NodeJS.ProcessEnv): Config | undefined {
-  if (!env.PI_PULSE_URL) return;
+export function readConfig(agentDir: string, token?: string): Config | undefined {
   try {
-    const endpoint = new URL(env.PI_PULSE_URL);
+    const settings: unknown = JSON.parse(readFileSync(join(agentDir, "extensions", "pi-pulse.json"), "utf8"));
+    if (!settings || typeof settings !== "object" || !("url" in settings) || typeof settings.url !== "string") return;
+    const label = "label" in settings ? settings.label : undefined;
+    if (label !== undefined && typeof label !== "string") return;
+    const endpoint = new URL(settings.url);
     if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/") return;
-    const token = env.PI_PULSE_TOKEN || undefined;
     if (token && !/^[!-~]{32,256}$/.test(token)) return;
     if (endpoint.protocol === "http:") {
       if (!["127.0.0.1", "localhost"].includes(endpoint.hostname)) return;
@@ -22,7 +26,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config | undefined {
       return;
     }
     endpoint.pathname = "/v1/snapshot";
-    return { endpoint, token, environment: displayText(env.PI_PULSE_LABEL || "", 48) || "Local" };
+    return { endpoint, token: token || undefined, environment: displayText(label ?? "", 48) || "Local" };
   } catch {
     return;
   }
