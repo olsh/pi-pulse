@@ -36,7 +36,7 @@ public partial class App
             var options = ReceiverOptions.FromEnvironment();
             _receiver = new Receiver(options, _store);
             await _receiver.StartAsync();
-            StartDesktop(options);
+            StartDesktop();
         }
         catch (Exception error)
         {
@@ -50,17 +50,25 @@ public partial class App
         }
     }
 
-    private void StartDesktop(ReceiverOptions options)
+    private void StartDesktop()
     {
         using Stream stream = GetResourceStream(new Uri("Pulse.ico", UriKind.Relative))
                                   ?.Stream
                               ?? throw new InvalidOperationException("Missing tray icon resource.");
         _icon = new Icon(stream, 32, 32);
-        _panel = new MainWindow();
-        MainWindow = _panel;
-        _panel.SetReceiverMode(options);
+        var panel = new MainWindow { Topmost = DesktopPreferences.LoadAlwaysOnTop() };
+        _panel = panel;
+        MainWindow = panel;
         _menu = new Forms.ContextMenuStrip();
         _menu.Items.Add("Show Pi Pulse", null, (_, _) => ShowPanel());
+        var alwaysOnTop = new Forms.ToolStripMenuItem("Always on top") { CheckOnClick = true, Checked = panel.Topmost };
+        alwaysOnTop.CheckedChanged += (_, _) =>
+        {
+            panel.Topmost = alwaysOnTop.Checked;
+            DesktopPreferences.SaveAlwaysOnTop(panel.Topmost);
+        };
+        _menu.Items.Add(alwaysOnTop);
+        _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add("Exit", null, (_, _) => Shutdown());
         _tray = new Forms.NotifyIcon { Icon = _icon, Text = "Pi Pulse", ContextMenuStrip = _menu, Visible = true };
         _tray.MouseClick += (_, args) =>

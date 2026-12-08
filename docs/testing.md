@@ -22,9 +22,15 @@ Use Pi 1.8.x.
 5. Force-close the Pi process while it has an open Ask. After 25 seconds its
    row should say Disconnected, and after 90 seconds it should be gone. The
    other session should stay connected.
-6. Close the panel, reopen it via the tray, and toggle Always on top. The
-   receiver should keep running while the panel is hidden.
-7. If available, run a reporter in the Hyper-V Windows guest and another in
+6. Check that the light panel has no title, pin checkbox, or receiver details.
+   Drag it by the top strip and resize it from an edge. Click × to hide it,
+   then reopen it via the tray. Sessions should keep updating while hidden.
+7. Under a fresh Windows user, check that **Always on top** is checked in the
+   tray menu and the panel stays above normal windows. Uncheck it and confirm
+   other windows can cover the panel. Exit via the tray, restart, and confirm
+   it is still unchecked. Re-enable it and confirm it stays checked after
+   another restart.
+8. If available, run a reporter in the Hyper-V Windows guest and another in
    its WSL distro. With LAN HTTP enabled and no token configured, check
    that the private-IP `/health` returns 204 and both labels appear. With
    guest HTTPS instead, check health using trusted TLS and verify the labels
