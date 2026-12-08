@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows;
@@ -33,35 +34,56 @@ public partial class MainWindow
 
         // WPF uses device-independent units; WinForms supplies the screen working areas in pixels.
         var dpi = VisualTreeHelper.GetDpi(this);
-        var workArea = SystemParameters.WorkArea;
-        var largestOverlap = 0.0;
-        foreach (var screen in Forms.Screen.AllScreens)
+        var workAreas = Forms.Screen.AllScreens.Select(screen =>
         {
             var pixels = screen.WorkingArea;
-            var area = new Rect(
+            return new Rect(
                 pixels.X / dpi.DpiScaleX,
                 pixels.Y / dpi.DpiScaleY,
                 pixels.Width / dpi.DpiScaleX,
                 pixels.Height / dpi.DpiScaleY);
+        });
+        var restored = FitPanelBounds(saved, SystemParameters.WorkArea, workAreas, new Size(MinWidth, MinHeight));
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Width = restored.Width;
+        Height = restored.Height;
+        Left = restored.Left;
+        Top = restored.Top;
+        _lastSavedBounds = saved;
+    }
+
+    private static Rect FitPanelBounds(Rect saved, Rect primary, IEnumerable<Rect> workAreas, Size minimum)
+    {
+        var workArea = primary;
+        var largestOverlap = 0.0;
+        var covered = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var area in workAreas)
+        {
             var overlap = Rect.Intersect(saved, area);
-            if (overlap.IsEmpty || overlap.Width * overlap.Height <= largestOverlap) continue;
-            largestOverlap = overlap.Width * overlap.Height;
+            if (overlap.IsEmpty || overlap.Width == 0 || overlap.Height == 0) continue;
+            covered.Children.Add(new RectangleGeometry(overlap));
+            var overlapArea = overlap.Width * overlap.Height;
+            if (overlapArea <= largestOverlap) continue;
+            largestOverlap = overlapArea;
             workArea = area;
         }
 
-        var width = Math.Clamp(saved.Width, MinWidth, Math.Max(MinWidth, workArea.Width));
-        var height = Math.Clamp(saved.Height, MinHeight, Math.Max(MinHeight, workArea.Height));
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        Width = width;
-        Height = height;
+        // Keep an already visible placement, including a panel that spans multiple displays.
+        if (saved.Width >= minimum.Width && saved.Height >= minimum.Height && covered.Bounds.Contains(saved) &&
+            Geometry.Combine(new RectangleGeometry(saved), covered, GeometryCombineMode.Exclude, null)
+                .IsEmpty())
+            return saved;
+
+        var width = Math.Clamp(saved.Width, minimum.Width, Math.Max(minimum.Width, workArea.Width));
+        var height = Math.Clamp(saved.Height, minimum.Height, Math.Max(minimum.Height, workArea.Height));
         // Use the primary screen if the saved monitor is no longer available.
-        Left = largestOverlap > 0
+        var left = largestOverlap > 0
             ? Math.Clamp(saved.Left, workArea.Left, Math.Max(workArea.Left, workArea.Right - width))
             : workArea.Left + Math.Max(0, (workArea.Width - width) / 2);
-        Top = largestOverlap > 0
+        var top = largestOverlap > 0
             ? Math.Clamp(saved.Top, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - height))
             : workArea.Top + Math.Max(0, (workArea.Height - height) / 2);
-        _lastSavedBounds = saved;
+        return new Rect(left, top, width, height);
     }
 
     public void SetRows(SessionRow[] rows)
@@ -102,7 +124,10 @@ public partial class MainWindow
     private void SaveBounds()
     {
         _saveBoundsTimer.Stop();
-        var bounds = RestoreBounds;
+        // A snapped window is Normal, but RestoreBounds can still hold its pre-snap placement.
+        var bounds = WindowState == WindowState.Normal
+            ? new Rect(Left, Top, ActualWidth, ActualHeight)
+            : RestoreBounds;
         if (bounds.IsEmpty || bounds == _lastSavedBounds) return;
         DesktopPreferences.SavePanelBounds(bounds);
         _lastSavedBounds = bounds;

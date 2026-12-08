@@ -28,8 +28,9 @@ Use Pi 1.8.x.
    Drag it by the top strip and resize it from an edge. Click × to hide it,
    then reopen it via the tray. Sessions should keep updating while hidden.
    Exit and restart Pi Pulse. The panel should reopen at its last size and
-   position. If possible, repeat after moving the panel to a second monitor
-   and disconnecting it; the panel should reopen on a visible screen.
+   position. Repeat after snapping with Win+Left or Win+Right. If two
+   monitors are available, check a placement that spans both, then disconnect
+   one monitor and confirm the panel reopens on a visible screen.
    If enough sessions are connected to scroll, check that the column headers
    stay visible and aligned with the rows.
 7. Under a fresh Windows user, check that **Always on top** is checked in the
