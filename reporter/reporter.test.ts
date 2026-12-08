@@ -1,200 +1,206 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
-import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
-import { setTimeout as wait } from "node:timers/promises";
-import { test, type TestContext } from "node:test";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
+import {createServer} from "node:http";
+import {tmpdir} from "node:os";
+import {basename, join} from "node:path";
+import {setTimeout as wait} from "node:timers/promises";
+import {test, type TestContext} from "node:test";
+import type {ExtensionAPI} from "@earendil-works/pi-coding-agent";
 import extension from "./index.ts";
-import { displayText, readConfig, Reporter } from "./reporter.ts";
+import {displayText, readConfig, Reporter} from "./reporter.ts";
 
 type Payload = Record<string, unknown>;
-const config = { endpoint: new URL("http://127.0.0.1:47832/v1/snapshot"), environment: "Host" };
+const config = {endpoint: new URL("http://127.0.0.1:47832/v1/snapshot"), environment: "Host"};
 
 async function until(check: () => boolean) {
-  for (let i = 0; i < 100; i++) {
-    if (check()) return;
-    await wait(10);
-  }
-  assert.ok(check(), "expected reporter update");
+    for (let i = 0; i < 100; i++) {
+        if (check()) return;
+        await wait(10);
+    }
+    assert.ok(check(), "expected reporter update");
 }
 
 function temporaryAgentDir(t: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), "pi-pulse-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  mkdirSync(join(dir, "extensions"));
-  const write = (json: string) => writeFileSync(join(dir, "extensions", "pi-pulse.json"), json);
-  return { dir, write, configure: (settings: object) => write(JSON.stringify(settings)) };
+    const dir = mkdtempSync(join(tmpdir(), "pi-pulse-"));
+    t.after(() => rmSync(dir, {recursive: true, force: true}));
+    mkdirSync(join(dir, "extensions"));
+    const write = (json: string) => writeFileSync(join(dir, "extensions", "pi-pulse.json"), json);
+    return {dir, write, configure: (settings: object) => write(JSON.stringify(settings))};
 }
 
 test("global extension configuration is opt-in and remote URLs require HTTPS and an environment token", (t) => {
-  const { dir, write, configure } = temporaryAgentDir(t);
-  const token = "x".repeat(32);
-  assert.equal(readConfig(dir), undefined);
-  for (const json of ["{", "null", "[]", "{}", '{"url":123}', '{"url":"http://localhost","label":42}']) {
-    write(json);
-    assert.equal(readConfig(dir), undefined, json);
-  }
-  for (const url of ["bad", "http://192.168.0.1:47832", "http://user@localhost", "http://127.0.0.1/private",
-    "http://localhost/?key=hidden", "http://localhost/#anchor", "file:///tmp"]) {
-    configure({ url });
-    assert.equal(readConfig(dir, token), undefined, url);
-  }
-  configure({ url: "http://127.0.0.1:47832", label: "  Windows\nHost  " });
-  const local = readConfig(dir);
-  assert.equal(local?.environment, "Windows Host");
-  assert.equal(local?.endpoint.href, "http://127.0.0.1:47832/v1/snapshot");
-  configure({ url: "https://host.test:47832", token });
-  assert.equal(readConfig(dir), undefined);
-  assert.equal(readConfig(dir, "short"), undefined);
-  const remote = readConfig(dir, token);
-  assert.equal(remote?.token, token);
-  assert.equal(remote?.environment, "Local");
-  assert.equal(displayText("a😀", 2), "a");
+    const {dir, write, configure} = temporaryAgentDir(t);
+    const token = "x".repeat(32);
+    assert.equal(readConfig(dir), undefined);
+    for (const json of ["{", "null", "[]", "{}", '{"url":123}', '{"url":"http://localhost","label":42}']) {
+        write(json);
+        assert.equal(readConfig(dir), undefined, json);
+    }
+    for (const url of ["bad", "http://192.168.0.1:47832", "http://user@localhost", "http://127.0.0.1/private",
+        "http://localhost/?key=hidden", "http://localhost/#anchor", "file:///tmp"]) {
+        configure({url});
+        assert.equal(readConfig(dir, token), undefined, url);
+    }
+    configure({url: "http://127.0.0.1:47832", label: "  Windows\nHost  "});
+    const local = readConfig(dir);
+    assert.equal(local?.environment, "Windows Host");
+    assert.equal(local?.endpoint.href, "http://127.0.0.1:47832/v1/snapshot");
+    configure({url: "https://host.test:47832", token});
+    assert.equal(readConfig(dir), undefined);
+    assert.equal(readConfig(dir, "short"), undefined);
+    const remote = readConfig(dir, token);
+    assert.equal(remote?.token, token);
+    assert.equal(remote?.environment, "Local");
+    assert.equal(displayText("a😀", 2), "a");
 });
 
 test("Pi hooks preserve Working across Ask, read Pi's title, and preserve instance across reload", async (t) => {
-  const bodies: Payload[] = [];
-  const token = "x".repeat(32);
-  const server = createServer(async (request, response) => {
-    assert.equal(request.url, "/v1/snapshot");
-    assert.equal(request.headers.authorization, `Bearer ${token}`);
-    let body = "";
-    for await (const chunk of request.setEncoding("utf8")) body += chunk;
-    bodies.push(JSON.parse(body));
-    response.writeHead(204).end();
-  });
-  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  assert.ok(address && typeof address !== "string");
-  const { dir, configure } = temporaryAgentDir(t);
-  const url = `http://127.0.0.1:${address.port}`;
-  for (const [key, value] of Object.entries({ PI_CODING_AGENT_DIR: dir, PI_PULSE_TOKEN: token })) {
-    const original = process.env[key];
-    process.env[key] = value;
-    t.after(() => {
-      if (original === undefined) delete process.env[key];
-      else process.env[key] = original;
+    const bodies: Payload[] = [];
+    const token = "x".repeat(32);
+    const server = createServer(async (request, response) => {
+        assert.equal(request.url, "/v1/snapshot");
+        assert.equal(request.headers.authorization, `Bearer ${token}`);
+        let body = "";
+        for await (const chunk of request.setEncoding("utf8")) body += chunk;
+        bodies.push(JSON.parse(body));
+        response.writeHead(204).end();
     });
-  }
-  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
-  // Pi can override global fetch with a model proxy. The reporter must not use it.
-  t.mock.method(globalThis, "fetch", () => { throw new Error("wrong transport"); });
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const {dir, configure} = temporaryAgentDir(t);
+    const url = `http://127.0.0.1:${address.port}`;
+    for (const [key, value] of Object.entries({PI_CODING_AGENT_DIR: dir, PI_PULSE_TOKEN: token})) {
+        const original = process.env[key];
+        process.env[key] = value;
+        t.after(() => {
+            if (original === undefined) delete process.env[key];
+            else process.env[key] = original;
+        });
+    }
+    t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+    // Pi can override global fetch with a model proxy. The reporter must not use it.
+    t.mock.method(globalThis, "fetch", () => {
+        throw new Error("wrong transport");
+    });
 
-  let title: string | undefined;
-  type Callback = (...args: unknown[]) => unknown;
-  const handlers = new Map<string, Callback>();
-  const fakePi = { on: (name: string, handler: Callback) => handlers.set(name, handler), getSessionName: () => title };
-  const emit = (name: string, event: object = {}) =>
-    assert.equal(handlers.get(name)?.(event, { cwd: process.cwd() }), undefined, name);
-  t.after(() => emit("session_shutdown"));
-  extension(fakePi as unknown as ExtensionAPI);
-  assert.equal(handlers.size, 0);
-  configure({ url, label: "First label" });
-  extension(fakePi as unknown as ExtensionAPI);
+    let title: string | undefined;
+    type Callback = (...args: unknown[]) => unknown;
+    const handlers = new Map<string, Callback>();
+    const fakePi = {on: (name: string, handler: Callback) => handlers.set(name, handler), getSessionName: () => title};
+    const emit = (name: string, event: object = {}) =>
+        assert.equal(handlers.get(name)?.(event, {cwd: process.cwd()}), undefined, name);
+    t.after(() => emit("session_shutdown"));
+    extension(fakePi as unknown as ExtensionAPI);
+    assert.equal(handlers.size, 0);
+    configure({url, label: "First label"});
+    extension(fakePi as unknown as ExtensionAPI);
 
-  emit("ui_prompt_start", { title: "earlier extension startup dialog" });
-  await until(() => bodies.at(-1)?.announce === true);
-  assert.equal(bodies[0].state, "ask");
-  assert.equal(bodies[0].title, basename(process.cwd()));
-  assert.equal(bodies[0].environment, "First label");
-  emit("session_start");
-  await wait(25);
-  assert.ok(bodies.every(body => body.state === "ask"));
-  emit("ui_prompt_end");
-  await until(() => bodies.at(-1)?.state === "ready");
-  emit("agent_start");
-  await until(() => bodies.at(-1)?.state === "working");
-  assert.equal(handlers.has("agent_end"), false);
+    emit("ui_prompt_start", {title: "earlier extension startup dialog"});
+    await until(() => bodies.at(-1)?.announce === true);
+    assert.equal(bodies[0].state, "ask");
+    assert.equal(bodies[0].title, basename(process.cwd()));
+    assert.equal(bodies[0].environment, "First label");
+    emit("session_start");
+    await wait(25);
+    assert.ok(bodies.every(body => body.state === "ask"));
+    emit("ui_prompt_end");
+    await until(() => bodies.at(-1)?.state === "ready");
+    emit("agent_start");
+    await until(() => bodies.at(-1)?.state === "working");
+    assert.equal(handlers.has("agent_end"), false);
 
-  emit("ui_prompt_start", { title: "private question text" });
-  await until(() => bodies.at(-1)?.announce === true);
-  assert.equal(bodies.at(-1)?.state, "ask");
-  assert.equal(bodies.filter(body => body.announce).length, 2);
-  assert.equal(JSON.stringify(bodies).includes("private question text"), false);
-  emit("ui_prompt_end", { answer: "private answer text" });
-  await until(() => bodies.at(-1)?.state === "working");
-  emit("agent_settled");
-  await until(() => bodies.at(-1)?.state === "ready");
-  assert.equal(JSON.stringify(bodies).includes("private answer text"), false);
+    emit("ui_prompt_start", {title: "private question text"});
+    await until(() => bodies.at(-1)?.announce === true);
+    assert.equal(bodies.at(-1)?.state, "ask");
+    assert.equal(bodies.filter(body => body.announce).length, 2);
+    assert.equal(JSON.stringify(bodies).includes("private question text"), false);
+    emit("ui_prompt_end", {answer: "private answer text"});
+    await until(() => bodies.at(-1)?.state === "working");
+    emit("agent_settled");
+    await until(() => bodies.at(-1)?.state === "ready");
+    assert.equal(JSON.stringify(bodies).includes("private answer text"), false);
 
-  title = "Renamed";
-  emit("session_info_changed", { name: title });
-  await until(() => bodies.at(-1)?.title === title);
-  emit("session_shutdown");
-  configure({ url, label: "Reloaded label" });
-  extension(fakePi as unknown as ExtensionAPI);
-  const before = bodies.length;
-  emit("session_start");
-  await until(() => bodies.length > before);
-  assert.equal(bodies.at(-1)?.instanceId, bodies[0].instanceId);
-  assert.equal(bodies.at(-1)?.title, title);
-  assert.equal(bodies.at(-1)?.environment, "Reloaded label");
-  assert.ok(bodies.every((body, index) => index === 0 || Number(body.sequence) > Number(bodies[index - 1].sequence)));
+    title = "Renamed";
+    emit("session_info_changed", {name: title});
+    await until(() => bodies.at(-1)?.title === title);
+    emit("session_shutdown");
+    configure({url, label: "Reloaded label"});
+    extension(fakePi as unknown as ExtensionAPI);
+    const before = bodies.length;
+    emit("session_start");
+    await until(() => bodies.length > before);
+    assert.equal(bodies.at(-1)?.instanceId, bodies[0].instanceId);
+    assert.equal(bodies.at(-1)?.title, title);
+    assert.equal(bodies.at(-1)?.environment, "Reloaded label");
+    assert.ok(bodies.every((body, index) => index === 0 || Number(body.sequence) > Number(bodies[index - 1].sequence)));
 
-  emit("ui_prompt_start");
-  await until(() => bodies.at(-1)?.announce === true);
-  emit("ui_prompt_end");
-  await until(() => bodies.at(-1)?.state === "ready");
-  assert.equal(bodies.filter(body => body.announce).length, 3);
+    emit("ui_prompt_start");
+    await until(() => bodies.at(-1)?.announce === true);
+    emit("ui_prompt_end");
+    await until(() => bodies.at(-1)?.state === "ready");
+    assert.equal(bodies.filter(body => body.announce).length, 3);
 
-  emit("session_before_compact", { reason: "manual" });
-  await until(() => bodies.at(-1)?.state === "working");
-  emit("session_compact_failed", { reason: "manual", aborted: true });
-  await until(() => bodies.at(-1)?.state === "ready");
-  emit("session_before_compact", { reason: "manual" });
-  await until(() => bodies.at(-1)?.state === "working");
-  emit("session_compact", { reason: "manual" });
-  await until(() => bodies.at(-1)?.state === "ready");
+    emit("session_before_compact", {reason: "manual"});
+    await until(() => bodies.at(-1)?.state === "working");
+    emit("session_compact_failed", {reason: "manual", aborted: true});
+    await until(() => bodies.at(-1)?.state === "ready");
+    emit("session_before_compact", {reason: "manual"});
+    await until(() => bodies.at(-1)?.state === "working");
+    emit("session_compact", {reason: "manual"});
+    await until(() => bodies.at(-1)?.state === "ready");
 
-  emit("agent_start");
-  await until(() => bodies.at(-1)?.state === "working");
-  emit("session_before_compact", { reason: "threshold" });
-  emit("session_compact", { reason: "threshold" });
-  await wait(25);
-  assert.equal(bodies.at(-1)?.state, "working");
-  emit("agent_settled");
-  await until(() => bodies.at(-1)?.state === "ready");
+    emit("agent_start");
+    await until(() => bodies.at(-1)?.state === "working");
+    emit("session_before_compact", {reason: "threshold"});
+    emit("session_compact", {reason: "threshold"});
+    await wait(25);
+    assert.equal(bodies.at(-1)?.state, "working");
+    emit("agent_settled");
+    await until(() => bodies.at(-1)?.state === "ready");
 });
 
 test("a stalled receiver holds at most one request; the latest state wins", async (t) => {
-  const bodies: Payload[] = [];
-  const reporter = new Reporter(config, { id: "test-id", sequence: 0, askId: 0 }, "Demo", async (_config, payload, signal) => {
-    bodies.push(JSON.parse(payload));
-    if (bodies.length === 1) await new Promise((_, reject) => {
-      signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    const bodies: Payload[] = [];
+    const reporter = new Reporter(config, {
+        id: "test-id",
+        sequence: 0,
+        askId: 0
+    }, "Demo", async (_config, payload, signal) => {
+        bodies.push(JSON.parse(payload));
+        if (bodies.length === 1) await new Promise((_, reject) => {
+            signal.addEventListener("abort", () => reject(new Error("aborted")), {once: true});
+        });
+        return 204;
     });
-    return 204;
-  });
-  t.after(() => reporter.stop());
-  reporter.start();
-  await until(() => bodies.length === 1);
-  reporter.setWorking(true);
-  reporter.beginAsk();
-  reporter.endAsk();
-  reporter.rename("Latest");
-  await wait(25);
-  assert.equal(bodies.length, 1);
-  for (let i = 0; i < 40 && bodies.length < 2; i++) await wait(100);
-  assert.deepEqual(bodies.map(body => body.state), ["ready", "working"]);
-  assert.equal(bodies[1].title, "Latest");
+    t.after(() => reporter.stop());
+    reporter.start();
+    await until(() => bodies.length === 1);
+    reporter.setWorking(true);
+    reporter.beginAsk();
+    reporter.endAsk();
+    reporter.rename("Latest");
+    await wait(25);
+    assert.equal(bodies.length, 1);
+    for (let i = 0; i < 40 && bodies.length < 2; i++) await wait(100);
+    assert.deepEqual(bodies.map(body => body.state), ["ready", "working"]);
+    assert.equal(bodies[1].title, "Latest");
 });
 
 test("retrying snapshots after a lost announcement response never repeats the announcement", async (t) => {
-  const bodies: Payload[] = [];
-  const reporter = new Reporter(config, { id: "test-id", sequence: 0, askId: 0 }, "Demo", async (_config, payload) => {
-    const body = JSON.parse(payload);
-    bodies.push(body);
-    if (body.announce) throw new Error("response lost");
-    return 204;
-  });
-  t.after(() => reporter.stop());
-  reporter.start();
-  reporter.beginAsk();
-  await until(() => bodies.some(body => body.announce));
-  await wait(5_100); // actual heartbeat
-  assert.equal(bodies.filter(body => body.announce).length, 1);
-  assert.equal(bodies.at(-1)?.announce, false);
-  assert.equal(bodies.at(-1)?.state, "ask");
+    const bodies: Payload[] = [];
+    const reporter = new Reporter(config, {id: "test-id", sequence: 0, askId: 0}, "Demo", async (_config, payload) => {
+        const body = JSON.parse(payload);
+        bodies.push(body);
+        if (body.announce) throw new Error("response lost");
+        return 204;
+    });
+    t.after(() => reporter.stop());
+    reporter.start();
+    reporter.beginAsk();
+    await until(() => bodies.some(body => body.announce));
+    await wait(5_100); // actual heartbeat
+    assert.equal(bodies.filter(body => body.announce).length, 1);
+    assert.equal(bodies.at(-1)?.announce, false);
+    assert.equal(bodies.at(-1)?.state, "ask");
 });
