@@ -54,15 +54,11 @@ public sealed class ReceiverOptions
         var path = read("PI_PULSE_CERT_PATH");
         var password = read("PI_PULSE_CERT_PASSWORD");
         var hasHttpsSettings = httpsAddress != null || !string.IsNullOrEmpty(path) || !string.IsNullOrEmpty(password);
-        if (httpAddress != null)
-        {
-            if (hasHttpsSettings || token != null)
-                throw new InvalidOperationException(
-                    "PI_PULSE_HTTP_ADDRESS cannot be combined with PI_PULSE_TOKEN or guest HTTPS settings.");
-            return new(port, null, httpAddress, null, null, null);
-        }
+        if (httpAddress != null && (hasHttpsSettings || token != null))
+            throw new InvalidOperationException(
+                "PI_PULSE_HTTP_ADDRESS cannot be combined with PI_PULSE_TOKEN or guest HTTPS settings.");
 
-        if (!hasHttpsSettings) return new(port, token, null, null, null, null);
+        if (!hasHttpsSettings) return new(port, token, httpAddress, null, null, null);
         if (httpsAddress == null || token == null || string.IsNullOrWhiteSpace(path))
             throw new InvalidOperationException(
                 "Guest HTTPS requires PI_PULSE_HTTPS_ADDRESS, PI_PULSE_TOKEN, and PI_PULSE_CERT_PATH.");
