@@ -13,7 +13,8 @@ export function displayText(value: string, max: number): string {
 
 export function readConfig(agentDir: string, token?: string): Config | undefined {
     try {
-        const settings: unknown = JSON.parse(readFileSync(join(agentDir, "extensions", "pi-pulse.json"), "utf8"));
+        const json = readFileSync(join(agentDir, "extensions", "pi-pulse.json"), "utf8");
+        const settings: unknown = JSON.parse(json.replace(/^\uFEFF/, ""));
         if (!settings || typeof settings !== "object" || !("url" in settings) || typeof settings.url !== "string") return;
         const label = "label" in settings ? settings.label : undefined;
         if (label !== undefined && typeof label !== "string") return;

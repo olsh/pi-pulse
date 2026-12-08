@@ -45,6 +45,8 @@ test("global extension configuration is opt-in and remote URLs require HTTPS and
     const local = readConfig(dir);
     assert.equal(local?.environment, "Windows Host");
     assert.equal(local?.endpoint.href, "http://127.0.0.1:47832/v1/snapshot");
+    write('\uFEFF{"url":"http://localhost:47832"}');
+    assert.equal(readConfig(dir)?.endpoint.origin, "http://localhost:47832");
     configure({url: "https://host.test:47832", token});
     assert.equal(readConfig(dir), undefined);
     assert.equal(readConfig(dir, "short"), undefined);
