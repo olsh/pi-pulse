@@ -74,17 +74,27 @@ public sealed class Receiver : IAsyncDisposable
     };
 
     private readonly WebApplication _app;
-    private readonly X509Certificate2? _certificate;
+    private readonly X509Certificate2Collection? _certificates;
 
     public Receiver(ReceiverOptions options, SessionStore store)
     {
         byte[]? authHash = options.Token is { } token ? Hash("Bearer " + token) : null;
-        if (options.HttpsAddress != null)
-            _certificate = X509CertificateLoader.LoadPkcs12FromFile(options.CertificatePath!, options.CertificatePassword,
-                X509KeyStorageFlags.EphemeralKeySet);
-
         try
         {
+            X509Certificate2? leaf = null;
+            var chain = new X509Certificate2Collection();
+            if (options.HttpsAddress != null)
+            {
+                // Windows Schannel needs a user key handle, not an ephemeral private key.
+                _certificates = X509CertificateLoader.LoadPkcs12CollectionFromFile(
+                    options.CertificatePath!, options.CertificatePassword, X509KeyStorageFlags.UserKeySet);
+                leaf = _certificates.Cast<X509Certificate2>().SingleOrDefault(cert => cert.HasPrivateKey)
+                    ?? throw new InvalidOperationException("PI_PULSE_CERT_PATH must contain one server certificate with a private key.");
+                foreach (var cert in _certificates)
+                    if (cert != leaf && !cert.SubjectName.RawData.AsSpan().SequenceEqual(cert.IssuerName.RawData))
+                        chain.Add(cert);
+            }
+
             // No default ASP.NET endpoint/config sources. Only the bindings below are allowed.
             var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { Args = [] });
             builder.WebHost.UseKestrel(server =>
@@ -94,7 +104,11 @@ public sealed class Receiver : IAsyncDisposable
                 server.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(5);
                 server.Listen(IPAddress.Loopback, options.Port);
                 if (options.HttpsAddress != null)
-                    server.Listen(options.HttpsAddress, options.Port, listen => listen.UseHttps(_certificate!));
+                    server.Listen(options.HttpsAddress, options.Port, listen => listen.UseHttps(https =>
+                    {
+                        https.ServerCertificate = leaf;
+                        https.ServerCertificateChain = chain;
+                    }));
             });
             builder.Services.AddRouting();
             _app = builder.Build();
@@ -129,7 +143,7 @@ public sealed class Receiver : IAsyncDisposable
         }
         catch
         {
-            _certificate?.Dispose();
+            DisposeCertificates();
             throw;
         }
     }
@@ -143,8 +157,14 @@ public sealed class Receiver : IAsyncDisposable
         finally
         {
             try { await _app.DisposeAsync(); }
-            finally { _certificate?.Dispose(); }
+            finally { DisposeCertificates(); }
         }
+    }
+
+    private void DisposeCertificates()
+    {
+        if (_certificates == null) return;
+        foreach (var certificate in _certificates) certificate.Dispose();
     }
 
     private static byte[] Hash(string value) => SHA256.HashData(Encoding.UTF8.GetBytes(value));

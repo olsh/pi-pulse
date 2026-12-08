@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { basename } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { test } from "node:test";
@@ -8,7 +9,6 @@ import { displayText, readConfig, Reporter } from "./reporter.ts";
 
 type Payload = Record<string, unknown>;
 const config = { endpoint: new URL("http://127.0.0.1:47832/v1/snapshot"), environment: "Host" };
-const ok = () => new Response(null, { status: 204 });
 
 async function until(check: () => boolean) {
   for (let i = 0; i < 100; i++) {
@@ -33,17 +33,32 @@ test("configuration is opt-in and remote URLs require HTTPS and a token", () => 
 });
 
 test("Pi hooks preserve Working across Ask, read Pi's title, and preserve instance across reload", async (t) => {
-  const env = process.env.PI_PULSE_URL;
-  process.env.PI_PULSE_URL = "http://127.0.0.1:47832";
-  t.after(() => {
-    if (env === undefined) delete process.env.PI_PULSE_URL;
-    else process.env.PI_PULSE_URL = env;
-  });
   const bodies: Payload[] = [];
-  t.mock.method(globalThis, "fetch", async (_url: URL, init: RequestInit) => {
-    bodies.push(JSON.parse(init.body as string));
-    return ok();
+  const token = "x".repeat(32);
+  const server = createServer(async (request, response) => {
+    assert.equal(request.url, "/v1/snapshot");
+    assert.equal(request.headers.authorization, `Bearer ${token}`);
+    let body = "";
+    for await (const chunk of request.setEncoding("utf8")) body += chunk;
+    bodies.push(JSON.parse(body));
+    response.writeHead(204).end();
   });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  for (const [key, value] of Object.entries({
+    PI_PULSE_URL: `http://127.0.0.1:${address.port}`, PI_PULSE_TOKEN: token,
+  })) {
+    const original = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    });
+  }
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  // Pi can override global fetch with a model proxy. The reporter must not use it.
+  t.mock.method(globalThis, "fetch", () => { throw new Error("wrong transport"); });
 
   let title: string | undefined;
   type Callback = (...args: unknown[]) => unknown;
@@ -54,10 +69,15 @@ test("Pi hooks preserve Working across Ask, read Pi's title, and preserve instan
   t.after(() => emit("session_shutdown"));
   extension(fakePi as unknown as ExtensionAPI);
 
-  emit("session_start");
-  await until(() => bodies.length === 1);
-  assert.equal(bodies[0].state, "ready");
+  emit("ui_prompt_start", { title: "earlier extension startup dialog" });
+  await until(() => bodies.at(-1)?.announce === true);
+  assert.equal(bodies[0].state, "ask");
   assert.equal(bodies[0].title, basename(process.cwd()));
+  emit("session_start");
+  await wait(25);
+  assert.ok(bodies.every(body => body.state === "ask"));
+  emit("ui_prompt_end");
+  await until(() => bodies.at(-1)?.state === "ready");
   emit("agent_start");
   await until(() => bodies.at(-1)?.state === "working");
   assert.equal(handlers.has("agent_end"), false);
@@ -65,7 +85,7 @@ test("Pi hooks preserve Working across Ask, read Pi's title, and preserve instan
   emit("ui_prompt_start", { title: "private question text" });
   await until(() => bodies.at(-1)?.announce === true);
   assert.equal(bodies.at(-1)?.state, "ask");
-  assert.equal(bodies.filter(body => body.announce).length, 1);
+  assert.equal(bodies.filter(body => body.announce).length, 2);
   assert.equal(JSON.stringify(bodies).includes("private question text"), false);
   emit("ui_prompt_end", { answer: "private answer text" });
   await until(() => bodies.at(-1)?.state === "working");
@@ -89,19 +109,18 @@ test("Pi hooks preserve Working across Ask, read Pi's title, and preserve instan
   await until(() => bodies.at(-1)?.announce === true);
   emit("ui_prompt_end");
   await until(() => bodies.at(-1)?.state === "ready");
-  assert.equal(bodies.filter(body => body.announce).length, 2);
+  assert.equal(bodies.filter(body => body.announce).length, 3);
 });
 
 test("a stalled receiver holds at most one request; the latest state wins", async (t) => {
   const bodies: Payload[] = [];
-  t.mock.method(globalThis, "fetch", async (_url: URL, init: RequestInit) => {
-    bodies.push(JSON.parse(init.body as string));
+  const reporter = new Reporter(config, { id: "test-id", sequence: 0, askId: 0 }, "Demo", async (_config, payload, signal) => {
+    bodies.push(JSON.parse(payload));
     if (bodies.length === 1) await new Promise((_, reject) => {
-      init.signal!.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+      signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
     });
-    return ok();
+    return 204;
   });
-  const reporter = new Reporter(config, { id: "test-id", sequence: 0, askId: 0 }, "Demo");
   t.after(() => reporter.stop());
   reporter.start();
   await until(() => bodies.length === 1);
@@ -118,13 +137,12 @@ test("a stalled receiver holds at most one request; the latest state wins", asyn
 
 test("retrying snapshots after a lost announcement response never repeats the announcement", async (t) => {
   const bodies: Payload[] = [];
-  t.mock.method(globalThis, "fetch", async (_url: URL, init: RequestInit) => {
-    const body = JSON.parse(init.body as string);
+  const reporter = new Reporter(config, { id: "test-id", sequence: 0, askId: 0 }, "Demo", async (_config, payload) => {
+    const body = JSON.parse(payload);
     bodies.push(body);
     if (body.announce) throw new Error("response lost");
-    return ok();
+    return 204;
   });
-  const reporter = new Reporter(config, { id: "test-id", sequence: 0, askId: 0 }, "Demo");
   t.after(() => reporter.stop());
   reporter.start();
   reporter.beginAsk();

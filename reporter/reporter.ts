@@ -1,3 +1,6 @@
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+
 export type Config = { endpoint: URL; environment: string; token?: string };
 export type Instance = { id: string; sequence: number; askId: number };
 type Ask = { id: number; delivered: boolean; announceAttempted: boolean };
@@ -25,6 +28,29 @@ export function readConfig(env: NodeJS.ProcessEnv): Config | undefined {
   }
 }
 
+type Post = (config: Config, payload: string, signal: AbortSignal) => Promise<number | undefined>;
+
+const post: Post = (config, payload, signal) => new Promise((resolve, reject) => {
+  // Pi's global fetch can use a proxy meant for model traffic. Never send
+  // Pulse metadata or the token through that proxy, even for localhost.
+  const request = config.endpoint.protocol === "https:" ? httpsRequest : httpRequest;
+  const outgoing = request(config.endpoint, {
+    agent: false,
+    method: "POST",
+    rejectUnauthorized: true,
+    signal,
+    headers: {
+      "content-type": "application/json",
+      "content-length": Buffer.byteLength(payload),
+      ...(config.token ? { authorization: "Bearer " + config.token } : {}),
+    },
+  }, response => {
+    resolve(response.statusCode);
+    response.destroy();
+  });
+  outgoing.on("error", reject).end(payload);
+});
+
 export class Reporter {
   #title: string;
   #working = false;
@@ -36,10 +62,12 @@ export class Reporter {
 
   readonly #config: Config;
   readonly #instance: Instance;
+  readonly #post: Post;
 
-  constructor(config: Config, instance: Instance, title: string) {
+  constructor(config: Config, instance: Instance, title: string, transport: Post = post) {
     this.#config = config;
     this.#instance = instance;
+    this.#post = transport;
     this.#title = displayText(title, 160) || "Pi";
   }
 
@@ -83,7 +111,7 @@ export class Reporter {
 
   #schedule() {
     this.#dirty = true;
-    // No Pi hook waits for DNS, TLS, the network, or even fetch setup.
+    // No Pi hook waits for DNS, TLS, or a receiver response.
     queueMicrotask(() => void this.#flush());
   }
 
@@ -96,31 +124,21 @@ export class Reporter {
     const announce = !!ask?.delivered && !ask.announceAttempted;
     if (announce) ask.announceAttempted = true;
     try {
-      const response = await fetch(this.#config.endpoint, {
-        method: "POST",
-        redirect: "error",
-        headers: {
-          "content-type": "application/json",
-          ...(this.#config.token ? { authorization: "Bearer " + this.#config.token } : {}),
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          instanceId: this.#instance.id,
-          sequence: ++this.#instance.sequence,
-          title: this.#title,
-          environment: this.#config.environment,
-          state: ask ? "ask" : this.#working ? "working" : "ready",
-          askId: ask?.id,
-          announce,
-        }),
-      });
+      const status = await this.#post(this.#config, JSON.stringify({
+        instanceId: this.#instance.id,
+        sequence: ++this.#instance.sequence,
+        title: this.#title,
+        environment: this.#config.environment,
+        state: ask ? "ask" : this.#working ? "working" : "ready",
+        askId: ask?.id,
+        announce,
+      }), controller.signal);
       // Reconnect can retry registering an Ask, but never retry the announcement:
       // the receiver may have displayed it even if its response was lost.
-      if (response.status === 204 && ask && this.#ask === ask && !ask.delivered) {
+      if (status === 204 && ask && this.#ask === ask && !ask.delivered) {
         ask.delivered = true;
         this.#dirty = true;
       }
-      await response.body?.cancel();
     } catch {
       // Offline, invalid TLS, and timeouts are intentionally silent.
     } finally {
