@@ -25,6 +25,8 @@ Use Pi 1.8.x.
 6. Check that the light panel has no title, pin checkbox, or receiver details.
    Drag it by the top strip and resize it from an edge. Click × to hide it,
    then reopen it via the tray. Sessions should keep updating while hidden.
+   If enough sessions are connected to scroll, check that the column headers
+   stay visible and aligned with the rows.
 7. Under a fresh Windows user, check that **Always on top** is checked in the
    tray menu and the panel stays above normal windows. Uncheck it and confirm
    other windows can cover the panel. Exit via the tray, restart, and confirm

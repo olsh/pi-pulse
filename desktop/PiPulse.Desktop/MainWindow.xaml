@@ -55,22 +55,24 @@
                 <Grid>
                     <TextBlock x:Name="EmptyState" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{StaticResource Muted}" Text="No Pi sessions connected" />
-                    <ScrollViewer x:Name="SessionList" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel>
-                            <Border Padding="11,9" BorderBrush="{StaticResource Divider}" BorderThickness="0,0,0,1">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="96" />
-                                        <ColumnDefinition Width="94" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Style="{StaticResource ColumnLabel}" Text="SESSION" />
-                                    <TextBlock Grid.Column="1" Style="{StaticResource ColumnLabel}" Text="ENVIRONMENT" />
-                                    <TextBlock Grid.Column="2" HorizontalAlignment="Right"
-                                               Style="{StaticResource ColumnLabel}" Text="STATUS" />
-                                </Grid>
-                            </Border>
+                    <DockPanel x:Name="SessionTable" Visibility="Collapsed">
+                        <Border DockPanel.Dock="Top" Padding="11,9" BorderBrush="{StaticResource Divider}"
+                                BorderThickness="0,0,0,1" HorizontalAlignment="Left"
+                                Width="{Binding ViewportWidth, ElementName=SessionList}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="94" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource ColumnLabel}" Text="SESSION" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource ColumnLabel}" Text="ENVIRONMENT" />
+                                <TextBlock Grid.Column="2" HorizontalAlignment="Right"
+                                           Style="{StaticResource ColumnLabel}" Text="STATUS" />
+                            </Grid>
+                        </Border>
+                        <ScrollViewer x:Name="SessionList" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl x:Name="Sessions" AutomationProperties.Name="Pi sessions">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type core:SessionRow}">
@@ -124,8 +126,8 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </StackPanel>
-                    </ScrollViewer>
+                        </ScrollViewer>
+                    </DockPanel>
                 </Grid>
             </Border>
         </Grid>

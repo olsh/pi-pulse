@@ -18,7 +18,7 @@ public partial class MainWindow
         if ((Sessions.ItemsSource as SessionRow[] ?? []).SequenceEqual(rows)) return;
         Sessions.ItemsSource = rows;
         EmptyState.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        SessionList.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SessionTable.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         var live = rows.Count(row => row.Status != Status.Disconnected);
         var asking = rows.Count(row => row.Status == Status.Ask);
         Summary.Text = $"{live} online · {asking} waiting";
