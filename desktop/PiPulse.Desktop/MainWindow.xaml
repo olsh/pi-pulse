@@ -30,7 +30,7 @@
         </DockPanel>
         <Grid Grid.Row="1" Margin="10,0,10,5">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" SharedSizeGroup="Title"/>
+                <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="85"/>
                 <ColumnDefinition Width="88"/>
             </Grid.ColumnDefinitions>

@@ -3,7 +3,7 @@ import { request as httpsRequest } from "node:https";
 
 export type Config = { endpoint: URL; environment: string; token?: string };
 export type Instance = { id: string; sequence: number; askId: number };
-type Ask = { id: number; delivered: boolean; announceAttempted: boolean };
+type Ask = { id: number; phase: "registering" | "readyToAnnounce" | "attempted" };
 
 export function displayText(value: string, max: number): string {
   return value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, max).replace(/[\uD800-\uDBFF]$/u, "");
@@ -99,7 +99,7 @@ export class Reporter {
 
   beginAsk() {
     if (this.#ask) return;
-    this.#ask = { id: ++this.#instance.askId, delivered: false, announceAttempted: false };
+    this.#ask = { id: ++this.#instance.askId, phase: "registering" };
     this.#schedule();
   }
 
@@ -121,8 +121,8 @@ export class Reporter {
     const controller = this.#request = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 2_000).unref();
     const ask = this.#ask;
-    const announce = !!ask?.delivered && !ask.announceAttempted;
-    if (announce) ask.announceAttempted = true;
+    const announce = ask?.phase === "readyToAnnounce";
+    if (announce) ask.phase = "attempted";
     try {
       const status = await this.#post(this.#config, JSON.stringify({
         instanceId: this.#instance.id,
@@ -135,8 +135,8 @@ export class Reporter {
       }), controller.signal);
       // Reconnect can retry registering an Ask, but never retry the announcement:
       // the receiver may have displayed it even if its response was lost.
-      if (status === 204 && ask && this.#ask === ask && !ask.delivered) {
-        ask.delivered = true;
+      if (status === 204 && ask?.phase === "registering" && this.#ask === ask) {
+        ask.phase = "readyToAnnounce";
         this.#dirty = true;
       }
     } catch {

@@ -19,7 +19,6 @@ public partial class App : Application
     private Forms.ContextMenuStrip? _menu;
     private Icon? _icon;
     private DispatcherTimer? _timer;
-    private SessionRow[] _rows = [];
     private long _nextNotificationAt;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -81,11 +80,7 @@ public partial class App : Application
     {
         var now = Environment.TickCount64;
         var (rows, notifications) = _store.Read(notificationLimit: now >= _nextNotificationAt ? 1 : 0);
-        if (!_rows.SequenceEqual(rows))
-        {
-            _rows = rows;
-            _panel!.SetRows(rows);
-        }
+        _panel!.SetRows(rows);
         if (notifications.FirstOrDefault() is { } row)
         {
             // Reusing the tray icon immediately can replace an earlier balloon.

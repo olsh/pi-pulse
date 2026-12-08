@@ -15,6 +15,7 @@ public partial class MainWindow : Window
 
     public void SetRows(SessionRow[] rows)
     {
+        if ((Sessions.ItemsSource as SessionRow[] ?? []).SequenceEqual(rows)) return;
         Sessions.ItemsSource = rows;
         EmptyState.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var live = rows.Count(row => row.Status != Status.Disconnected);
