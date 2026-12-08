@@ -49,7 +49,7 @@ public sealed class ReceiverOptions
         var port = ReadPort(read("PI_PULSE_PORT"));
         var token = ReadToken(read("PI_PULSE_TOKEN"));
 
-        var httpAddress = ReadPrivateAddress(read, "PI_PULSE_HTTP_ADDRESS");
+        var httpAddress = ReadPrivateAddress(read, "PI_PULSE_HTTP_ADDRESS", canonical: true);
         var httpsAddress = ReadPrivateAddress(read, "PI_PULSE_HTTPS_ADDRESS");
         var path = read("PI_PULSE_CERT_PATH");
         var password = read("PI_PULSE_CERT_PASSWORD");
@@ -87,12 +87,14 @@ public sealed class ReceiverOptions
         return value;
     }
 
-    private static IPAddress? ReadPrivateAddress(Func<string, string?> read, string name)
+    private static IPAddress? ReadPrivateAddress(Func<string, string?> read, string name, bool canonical = false)
     {
         var value = read(name);
         if (string.IsNullOrEmpty(value)) return null;
         if (!IPAddress.TryParse(value, out var address) || !IsPrivateV4(address))
             throw new InvalidOperationException($"{name} must be a specific private IPv4 address.");
+        if (canonical && value != address.ToString())
+            throw new InvalidOperationException($"{name} must use canonical dotted-decimal IPv4 notation.");
         return address;
     }
 

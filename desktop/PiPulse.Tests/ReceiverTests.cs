@@ -21,6 +21,16 @@ public class ReceiverTests
         }
     }
 
+    [Theory]
+    [InlineData("192.168.1.010")]
+    [InlineData("0xc0a80108")]
+    [InlineData("192.168.264")]
+    public void RejectsNoncanonicalLanHttpAddresses(string address)
+    {
+        string? Read(string name) => name == "PI_PULSE_HTTP_ADDRESS" ? address : null;
+        Assert.Throws<InvalidOperationException>(() => ReceiverOptions.FromEnvironment(Read));
+    }
+
     [Fact]
     public void GuestHttpIsOptInAndDoesNotRequireTokenOrCertificate()
     {
