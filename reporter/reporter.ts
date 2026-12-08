@@ -21,12 +21,16 @@ export function readConfig(agentDir: string, token?: string): Config | undefined
     if (label !== undefined && typeof label !== "string") return;
     const endpoint = new URL(settings.url);
     if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/") return;
-    if (token && !/^[!-~]{32,256}$/.test(token)) return;
     if (endpoint.protocol === "http:") {
-      if (!["127.0.0.1", "localhost"].includes(endpoint.hostname) && !isPrivateIPv4(endpoint.hostname)) return;
+      if (!["127.0.0.1", "localhost"].includes(endpoint.hostname)) {
+        if (!isPrivateIPv4(endpoint.hostname)) return;
+        // LAN HTTP is unauthenticated; never forward a token left over from HTTPS.
+        token = undefined;
+      }
     } else if (endpoint.protocol !== "https:" || !token) {
       return;
     }
+    if (token && !/^[!-~]{32,256}$/.test(token)) return;
     endpoint.pathname = "/v1/snapshot";
     return { endpoint, token: token || undefined, environment: displayText(label ?? "", 48) || "Local" };
   } catch {

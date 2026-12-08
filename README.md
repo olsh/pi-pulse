@@ -7,9 +7,10 @@ Pi Pulse is a Windows tray panel for Pi coding-agent sessions. It shows **Ready*
 ## Install on one Windows PC
 
 1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.2.0/PiPulse-win-x64.zip), extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose **Exit** to stop the receiver.
-2. With Pi 1.8.x, run `pi install git:github.com/olsh/pi-pulse@v0.2.0`. If you installed the `v0.1.0` reporter,
-   remove it first with `pi remove git:github.com/olsh/pi-pulse@v0.1.0`. For development, run `pi install .` from a
-   checkout instead.
+2. With Pi 1.8.x, install one copy of the reporter. To switch to the release, first remove the old reporter: use
+   `pi remove git:github.com/olsh/pi-pulse@v0.1.0` for the old release, or `pi remove <checkout-path>` for a local
+   install (use the source shown by `pi list`). Then run `pi install git:github.com/olsh/pi-pulse@v0.2.0`.
+   For development, use `pi install .` from a checkout instead.
 3. Create `~/.pi/agent/extensions/pi-pulse.json` (under your custom Pi agent directory if you use one):
 
    ```json
@@ -29,7 +30,7 @@ In the global `extensions/pi-pulse.json`, `url` is the receiver origin (no endpo
 
 | Environment variable | Where | Meaning |
 | --- | --- | --- |
-| `PI_PULSE_TOKEN` | Both | Optional for HTTP, required for HTTPS. If set, use the same value on the host and all reporters. 32–256 printable ASCII characters without spaces. |
+| `PI_PULSE_TOKEN` | Both | Optional for host-only loopback, required for HTTPS. Not used for LAN HTTP. 32–256 printable ASCII characters without spaces. |
 | `PI_PULSE_PORT` | Desktop | Listener port; defaults to `47832`. Update all reporter URLs if changed. |
 | `PI_PULSE_HTTP_ADDRESS` | Desktop | Adds HTTP on a specific private IPv4 address assigned to the host. Use instead of guest HTTPS settings. |
 | `PI_PULSE_HTTPS_ADDRESS` | Desktop | A specific private IPv4 address assigned to the Windows host's guest-facing interface. Adds HTTPS on this address. |
@@ -44,8 +45,8 @@ or authenticated HTTPS. Do not port-forward to the internet.
 ### Plain HTTP on a trusted LAN
 
 LAN HTTP requires Pi Pulse `v0.2.0` or newer on both ends. It needs no certificate or token. Session metadata is
-unencrypted, and any client that can reach the port can submit reports when no token is set. Only use this on a
-trusted network; don't send reusable secrets over HTTP.
+unencrypted, and any client that can reach the port can submit reports. Only use this on a trusted network. The
+reporter ignores `PI_PULSE_TOKEN` for LAN HTTP URLs so credentials are not sent in cleartext.
 
 1. On the host, exit the tray app. From the directory containing the updated `PiPulse.exe`, run in PowerShell:
 

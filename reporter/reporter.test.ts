@@ -54,6 +54,7 @@ test("global extension configuration is opt-in and rejects unsafe URLs", (t) => 
     const lan = readConfig(dir);
     assert.equal(lan?.endpoint.href, `${url}/v1/snapshot`);
     assert.equal(lan?.token, undefined);
+    assert.deepEqual(readConfig(dir, token), lan);
   }
   configure({ url: "https://host.test:47832", token });
   assert.equal(readConfig(dir), undefined);

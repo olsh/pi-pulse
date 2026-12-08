@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using PiPulse.Core;
@@ -37,18 +36,15 @@ public class ReceiverTests
         Assert.Null(options.CertificatePath);
     }
 
-    [Fact]
-    public void RejectsMixedGuestHttpAndHttps()
+    [Theory]
+    [InlineData("PI_PULSE_HTTPS_ADDRESS", "192.168.1.3")]
+    [InlineData("PI_PULSE_CERT_PATH", "test.pfx")]
+    [InlineData("PI_PULSE_TOKEN", "0123456789abcdef0123456789abcdef")]
+    public void RejectsConflictingLanHttpSettings(string key, string value)
     {
-        string? Read(string name) => name switch
-        {
-            "PI_PULSE_HTTP_ADDRESS" => "192.168.1.2",
-            "PI_PULSE_HTTPS_ADDRESS" => "192.168.1.3",
-            "PI_PULSE_TOKEN" => new string('x', 32),
-            "PI_PULSE_CERT_PATH" => "test.pfx",
-            _ => null,
-        };
-        Assert.Throws<InvalidOperationException>(() => ReceiverOptions.FromEnvironment(Read));
+        string? Read(string name) => name == "PI_PULSE_HTTP_ADDRESS" ? "192.168.1.2" : name == key ? value : null;
+        var error = Assert.Throws<InvalidOperationException>(() => ReceiverOptions.FromEnvironment(Read));
+        Assert.StartsWith("PI_PULSE_HTTP_ADDRESS", error.Message);
     }
 
     [Fact]
@@ -68,16 +64,19 @@ public class ReceiverTests
         reservation.Stop();
 
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+
         string? Read(string name) => name switch
         {
             "PI_PULSE_PORT" => port.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "PI_PULSE_TOKEN" => token,
             _ => null,
         };
+
         var store = new SessionStore();
         await using var receiver = new Receiver(ReceiverOptions.FromEnvironment(Read), store);
         await receiver.StartAsync(timeout.Token);
-        using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+        using var client = new HttpClient();
+        client.BaseAddress = new Uri($"http://127.0.0.1:{port}");
 
         using var health = await client.GetAsync("/health", timeout.Token);
         Assert.Equal(HttpStatusCode.NoContent, health.StatusCode);
@@ -89,18 +88,34 @@ public class ReceiverTests
         var snapshot = new Snapshot(Guid.NewGuid(), 1, "Project", "Host", "ready", null, false);
         using var unauthorized = await client.PostAsJsonAsync("/v1/snapshot", snapshot, timeout.Token);
         Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
-        Assert.Empty(store.Read().Rows);
+        Assert.Empty(
+            store.Read()
+                .Rows);
 
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
         using var good = await client.PostAsJsonAsync("/v1/snapshot", snapshot, timeout.Token);
         Assert.Equal(HttpStatusCode.NoContent, good.StatusCode);
-        Assert.Equal(snapshot.InstanceId, Assert.Single(store.Read().Rows).InstanceId);
+        Assert.Equal(
+            snapshot.InstanceId,
+            Assert.Single(
+                    store.Read()
+                        .Rows)
+                .InstanceId);
 
-        using var invalid = await client.PostAsJsonAsync("/v1/snapshot", snapshot with { State = "ask" }, timeout.Token);
+        using var invalid = await client.PostAsJsonAsync(
+            "/v1/snapshot",
+            snapshot with { State = "ask" },
+            timeout.Token);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        using var unknown = await client.PostAsJsonAsync("/v1/snapshot", new { unknown = "not display metadata" }, timeout.Token);
+        using var unknown = await client.PostAsJsonAsync(
+            "/v1/snapshot",
+            new { unknown = "not display metadata" },
+            timeout.Token);
         Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
-        using var tooLarge = await client.PostAsJsonAsync("/v1/snapshot", snapshot with { Title = new string('x', 5_000) }, timeout.Token);
+        using var tooLarge = await client.PostAsJsonAsync(
+            "/v1/snapshot",
+            snapshot with { Title = new string('x', 5_000) },
+            timeout.Token);
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, tooLarge.StatusCode);
     }
 }
