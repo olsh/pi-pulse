@@ -23,7 +23,9 @@ export function readConfig(agentDir: string, token?: string): Config | undefined
     if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/") return;
     if (endpoint.protocol === "http:") {
       if (!["127.0.0.1", "localhost"].includes(endpoint.hostname)) {
-        if (!isPrivateIPv4(endpoint.hostname)) return;
+        // URL canonicalizes shorthand, hex, and octal IPv4; only accept the literal dotted-decimal host.
+        const literalHost = /^http:\/\/([^/:?#\\]+)(?=[:/?#]|$)/i.exec(settings.url)?.[1];
+        if (literalHost !== endpoint.hostname || !isPrivateIPv4(endpoint.hostname)) return;
         // LAN HTTP is unauthenticated; never forward a token left over from HTTPS.
         token = undefined;
       }

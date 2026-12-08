@@ -38,7 +38,8 @@ test("global extension configuration is opt-in and rejects unsafe URLs", (t) => 
   }
   for (const url of ["bad", "http://user@localhost", "http://127.0.0.1/private", "http://localhost/?key=hidden",
     "http://localhost/#anchor", "file:///tmp", "http://0.0.0.0", "http://8.8.8.8", "http://172.15.1.1",
-    "http://172.32.1.1", "http://192.169.1.1", "http://[::1]", "http://host.lan:47832"]) {
+    "http://172.32.1.1", "http://192.169.1.1", "http://[::1]", "http://host.lan:47832",
+    "http://192.168.1.010:47832", "http://0xc0a80108", "http://192.168.264"]) {
     configure({ url });
     assert.equal(readConfig(dir, token), undefined, url);
   }
