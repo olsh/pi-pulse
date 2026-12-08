@@ -25,5 +25,7 @@ Use Pi 1.8.x.
 6. Close the panel, reopen it via the tray, and toggle Always on top. The
    receiver should keep running while the panel is hidden.
 7. If available, run a reporter in the Hyper-V Windows guest and another in
-   its WSL distro. Independently check health using trusted TLS and verify
-   each label appears. A guest-only success is not a nested WSL test.
+   its WSL distro. With LAN HTTP enabled and no token configured, check
+   that the private-IP `/health` returns 204 and both labels appear. With
+   guest HTTPS instead, check health using trusted TLS and verify the labels
+   with the shared token. A guest-only success is not a nested WSL test.

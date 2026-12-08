@@ -15,7 +15,39 @@ public class ReceiverTests
     [InlineData("::")]
     public void RejectsInvalidGuestAddress(string address)
     {
-        string? Read(string name) => name == "PI_PULSE_HTTPS_ADDRESS" ? address : null;
+        foreach (var setting in new[] { "PI_PULSE_HTTP_ADDRESS", "PI_PULSE_HTTPS_ADDRESS" })
+        {
+            string? Read(string name) => name == setting ? address : null;
+            Assert.Throws<InvalidOperationException>(() => ReceiverOptions.FromEnvironment(Read));
+        }
+    }
+
+    [Fact]
+    public void GuestHttpIsOptInAndDoesNotRequireTokenOrCertificate()
+    {
+        var defaults = ReceiverOptions.FromEnvironment(_ => null);
+        Assert.Null(defaults.HttpAddress);
+        Assert.Null(defaults.HttpsAddress);
+
+        string? Read(string name) => name == "PI_PULSE_HTTP_ADDRESS" ? "192.168.1.2" : null;
+        var options = ReceiverOptions.FromEnvironment(Read);
+        Assert.Equal(IPAddress.Parse("192.168.1.2"), options.HttpAddress);
+        Assert.Null(options.HttpsAddress);
+        Assert.Null(options.Token);
+        Assert.Null(options.CertificatePath);
+    }
+
+    [Fact]
+    public void RejectsMixedGuestHttpAndHttps()
+    {
+        string? Read(string name) => name switch
+        {
+            "PI_PULSE_HTTP_ADDRESS" => "192.168.1.2",
+            "PI_PULSE_HTTPS_ADDRESS" => "192.168.1.3",
+            "PI_PULSE_TOKEN" => new string('x', 32),
+            "PI_PULSE_CERT_PATH" => "test.pfx",
+            _ => null,
+        };
         Assert.Throws<InvalidOperationException>(() => ReceiverOptions.FromEnvironment(Read));
     }
 

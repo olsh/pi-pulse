@@ -10,15 +10,22 @@ using Forms = System.Windows.Forms;
 
 namespace PiPulse.Desktop;
 
-public partial class App : Application
+public partial class App
 {
     private readonly SessionStore _store = new();
+
     private Receiver? _receiver;
+
     private MainWindow? _panel;
+
     private Forms.NotifyIcon? _tray;
+
     private Forms.ContextMenuStrip? _menu;
+
     private Icon? _icon;
+
     private DispatcherTimer? _timer;
+
     private long _nextNotificationAt;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -35,9 +42,9 @@ public partial class App : Application
         {
             // Never surface certificate paths, passwords, or listener settings from an exception.
             var detail = error is InvalidOperationException &&
-                error.Message.StartsWith("PI_PULSE_", StringComparison.Ordinal)
+                         error.Message.StartsWith("PI_PULSE_", StringComparison.Ordinal)
                 ? error.Message
-                : "Check for another Pi Pulse process or a port conflict. If using guest HTTPS, check the private address and PFX.";
+                : "Check for another Pi Pulse process or a port conflict. If enabling LAN access, check the private address and any HTTPS certificate.";
             MessageBox.Show(detail, "Pi Pulse couldn't start", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
@@ -45,12 +52,13 @@ public partial class App : Application
 
     private void StartDesktop(ReceiverOptions options)
     {
-        var resource = GetResourceStream(new Uri("Pulse.ico", UriKind.Relative));
-        using Stream stream = resource.Stream;
+        using Stream stream = GetResourceStream(new Uri("Pulse.ico", UriKind.Relative))
+                                  ?.Stream
+                              ?? throw new InvalidOperationException("Missing tray icon resource.");
         _icon = new Icon(stream, 32, 32);
         _panel = new MainWindow();
         MainWindow = _panel;
-        _panel.SetReceiverMode(options.Port, options.HttpsAddress != null);
+        _panel.SetReceiverMode(options);
         _menu = new Forms.ContextMenuStrip();
         _menu.Items.Add("Show Pi Pulse", null, (_, _) => ShowPanel());
         _menu.Items.Add("Exit", null, (_, _) => Shutdown());
@@ -86,8 +94,11 @@ public partial class App : Application
             // Reusing the tray icon immediately can replace an earlier balloon.
             // The shell may suppress the popup and never send a closed event.
             _nextNotificationAt = now + 15_000;
-            _tray!.ShowBalloonTip(10_000, "Pi Pulse · Input needed",
-                $"{row.Title} ({row.Environment}) is waiting. Reply in its Pi terminal.", Forms.ToolTipIcon.Info);
+            _tray!.ShowBalloonTip(
+                10_000,
+                "Pi Pulse · Input needed",
+                $"{row.Title} ({row.Environment}) is waiting. Reply in its Pi terminal.",
+                Forms.ToolTipIcon.Info);
         }
     }
 
@@ -101,9 +112,17 @@ public partial class App : Application
         _icon?.Dispose();
         if (_receiver != null)
         {
-            try { Task.Run(async () => await _receiver.DisposeAsync()).GetAwaiter().GetResult(); }
-            catch (OperationCanceledException) { }
+            try
+            {
+                Task.Run(async () => await _receiver.DisposeAsync())
+                    .GetAwaiter()
+                    .GetResult();
+            }
+            catch (OperationCanceledException)
+            {
+            }
         }
+
         base.OnExit(e);
     }
 }

@@ -6,8 +6,10 @@ Pi Pulse is a Windows tray panel for Pi coding-agent sessions. It shows **Ready*
 
 ## Install on one Windows PC
 
-1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.1.0/PiPulse-win-x64.zip), extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose **Exit** to stop the receiver.
-2. With Pi 1.8.x, install the reporter by running `pi install .` from a checkout of this repository. The published `v0.1.0` reporter does not read the settings file below; if you installed it, remove it with `pi remove git:github.com/olsh/pi-pulse@v0.1.0` before installing from the checkout.
+1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.2.0/PiPulse-win-x64.zip), extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose **Exit** to stop the receiver.
+2. With Pi 1.8.x, run `pi install git:github.com/olsh/pi-pulse@v0.2.0`. If you installed the `v0.1.0` reporter,
+   remove it first with `pi remove git:github.com/olsh/pi-pulse@v0.1.0`. For development, run `pi install .` from a
+   checkout instead.
 3. Create `~/.pi/agent/extensions/pi-pulse.json` (under your custom Pi agent directory if you use one):
 
    ```json
@@ -23,19 +25,52 @@ Pi Pulse uses Pi's existing session name (including names from `pi-convo-title` 
 
 ### Configuration
 
-In the global `extensions/pi-pulse.json`, `url` is the receiver origin (no endpoint path): local HTTP or authenticated HTTPS. `label` is optional and defaults to `Local`. The reporter does not send updates without a valid settings file. If upgrading from the environment-based reporter, move `PI_PULSE_URL` and `PI_PULSE_LABEL` into `url` and `label`; the reporter no longer reads those variables. Keep tokens out of the JSON file.
+In the global `extensions/pi-pulse.json`, `url` is the receiver origin (no endpoint path): loopback HTTP, opt-in LAN HTTP by private IPv4 address, or authenticated HTTPS. `label` is optional and defaults to `Local`. The reporter does not send updates without a valid settings file. If upgrading from the environment-based reporter, move `PI_PULSE_URL` and `PI_PULSE_LABEL` into `url` and `label`; the reporter no longer reads those variables. Keep tokens out of the JSON file.
 
 | Environment variable | Where | Meaning |
 | --- | --- | --- |
-| `PI_PULSE_TOKEN` | Both | Optional for host-only. Required for HTTPS; use the same secret on every reporter and the host. 32–256 printable ASCII characters without spaces. |
+| `PI_PULSE_TOKEN` | Both | Optional for HTTP, required for HTTPS. If set, use the same value on the host and all reporters. 32–256 printable ASCII characters without spaces. |
 | `PI_PULSE_PORT` | Desktop | Listener port; defaults to `47832`. Update all reporter URLs if changed. |
+| `PI_PULSE_HTTP_ADDRESS` | Desktop | Adds HTTP on a specific private IPv4 address assigned to the host. Use instead of guest HTTPS settings. |
 | `PI_PULSE_HTTPS_ADDRESS` | Desktop | A specific private IPv4 address assigned to the Windows host's guest-facing interface. Adds HTTPS on this address. |
 | `PI_PULSE_CERT_PATH` | Desktop | Path to a PFX containing the TLS certificate and private key. |
 | `PI_PULSE_CERT_PASSWORD` | Desktop | PFX password, if required. |
 
 ## Hyper-V guest and nested WSL
 
-The default listener is **IPv4 loopback only**. For guest reports, use a private Hyper-V network and add authenticated HTTPS. Do not port-forward to the Internet. The examples below use placeholders. Keep certificates and secrets outside this repository.
+The default listener is **IPv4 loopback only**. For guest reports, choose either plain HTTP on a trusted private network
+or authenticated HTTPS. Do not port-forward to the internet.
+
+### Plain HTTP on a trusted LAN
+
+LAN HTTP requires Pi Pulse `v0.2.0` or newer on both ends. It needs no certificate or token. Session metadata is
+unencrypted, and any client that can reach the port can submit reports when no token is set. Only use this on a
+trusted network; don't send reusable secrets over HTTP.
+
+1. On the host, exit the tray app. From the directory containing the updated `PiPulse.exe`, run in PowerShell:
+
+   ```powershell
+   $env:PI_PULSE_HTTP_ADDRESS = '<host-private-ip>'
+   Start-Process .\PiPulse.exe
+   ```
+
+   Use the host's IPv4 address on the guest-facing network, not the guest IP. Leave `PI_PULSE_HTTPS_ADDRESS`,
+   `PI_PULSE_CERT_PATH`, `PI_PULSE_CERT_PASSWORD`, and `PI_PULSE_TOKEN` unset for token-free HTTP.
+2. If Windows Firewall blocks the guest, add an inbound rule from an elevated PowerShell, scoped to the guest IP:
+
+   ```powershell
+   New-NetFirewallRule -DisplayName 'Pi Pulse guest HTTP' -Direction Inbound -Action Allow `
+     -Protocol TCP -LocalAddress '<host-private-ip>' -LocalPort 47832 -RemoteAddress '<guest-source-ip>'
+   ```
+
+3. In the guest, install the current reporter and set `~/.pi/agent/extensions/pi-pulse.json` to
+   `{"url":"http://<host-private-ip>:47832","label":"Windows guest"}` using the numeric IPv4 address. Check that
+   `curl.exe -i http://<host-private-ip>:47832/health` returns **204**, then start Pi (or run `/reload`). In WSL, use
+   the distro's own reporter, settings and `curl`. The host reporter can keep using `http://127.0.0.1:47832`.
+
+### Authenticated HTTPS
+
+Keep certificates and secrets outside this repository. Leave `PI_PULSE_HTTP_ADDRESS` unset.
 
 1. Choose the host's private, guest-reachable Hyper-V adapter IPv4 address. Choose a DNS name such as `<host-dns-name>` that both the Windows guest and its WSL distro resolve to that address. Alternatively, use the private IP in URLs and put that address in an **IP SAN** on the certificate. Do not use `localhost` from the guest or WSL: it is not the physical host.
 2. Obtain a server-auth certificate from your private CA with the URL hostname (or IP) in its **Subject Alternative Name**. Export a password-protected PFX with the private key and any intermediate certificates. Distribute only the trusted CA certificate to clients, not the PFX. Verify the CA's fingerprint out of band before adding trust.
@@ -61,7 +96,7 @@ The default listener is **IPv4 loopback only**. For guest reports, use a private
 
 ### Verify Windows guest
 
-In the **guest**, install the verified CA certificate in an appropriate Windows Trusted Root Certification Authorities store, unless it is already trusted. Install the reporter from a checkout as above and create the guest's `~/.pi/agent/extensions/pi-pulse.json` with `{"url":"https://<host-dns-name>:47832","label":"Windows guest"}`. Then run in PowerShell 7:
+In the **guest**, install the verified CA certificate in an appropriate Windows Trusted Root Certification Authorities store, unless it is already trusted. Install the reporter as above and create the guest's `~/.pi/agent/extensions/pi-pulse.json` with `{"url":"https://<host-dns-name>:47832","label":"Windows guest"}`. Then run in PowerShell 7:
 
 ```powershell
 Test-NetConnection '<host-dns-name>' -Port 47832
@@ -74,7 +109,7 @@ pi
 
 ### Verify WSL inside the guest
 
-Install the reporter **inside the WSL distro** from a checkout as above. Create the distro's `~/.pi/agent/extensions/pi-pulse.json` with `{"url":"https://<host-dns-name>:47832","label":"Guest WSL"}`. Use Linux `node` and `pi`, not their Windows counterparts:
+Install the reporter **inside the WSL distro** as above. Create the distro's `~/.pi/agent/extensions/pi-pulse.json` with `{"url":"https://<host-dns-name>:47832","label":"Guest WSL"}`. Use Linux `node` and `pi`, not their Windows counterparts:
 
 ```bash
 getent ahostsv4 '<host-dns-name>'
@@ -92,7 +127,7 @@ For `curl`, install the CA in the distro's trust store or add `--cacert /path/to
 - **Host: no row.** Try `curl.exe -i http://127.0.0.1:47832/health`. If that works, check `pi list` and `~/.pi/agent/extensions/pi-pulse.json`, then run `/reload`. If the desktop uses a shared token, the Pi process must have the same `PI_PULSE_TOKEN` at launch. Allow up to five seconds after starting or reconnecting.
 - **Guest/WSL: timeout or refused.** Check resolution and route independently in each environment. The host has to listen on its guest-facing IP, not the guest IP. Check the exact firewall scope and source address. WSL can use a different route and resolver from Windows.
 - **TLS fails.** Check expiry, certificate chain and hostname/IP SAN. If `curl` works but the Node check fails, fix Node's trust configuration. Don't disable certificate verification.
-- **Health works but nothing appears.** `/health` does not check auth. Confirm the identical token is present in both app process environments. HTTPS configuration does not make the local URL an HTTPS endpoint.
+- **Health works but nothing appears.** `/health` does not check auth. If using a shared token, confirm the identical token is present in both process environments. For token-free LAN HTTP, leave it unset. HTTPS configuration does not make the local URL an HTTPS endpoint.
 - **No Ask notification.** Check Windows notifications and Do Not Disturb. Pi Pulse only reports Pi UI prompt events; it cannot detect a program directly reading stdin or an arbitrary prompt printed by a shell tool.
 
 ## Development

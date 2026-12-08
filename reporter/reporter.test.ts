@@ -28,7 +28,7 @@ function temporaryAgentDir(t: TestContext) {
   return { dir, write, configure: (settings: object) => write(JSON.stringify(settings)) };
 }
 
-test("global extension configuration is opt-in and remote URLs require HTTPS and an environment token", (t) => {
+test("global extension configuration is opt-in and rejects unsafe URLs", (t) => {
   const { dir, write, configure } = temporaryAgentDir(t);
   const token = "x".repeat(32);
   assert.equal(readConfig(dir), undefined);
@@ -36,8 +36,9 @@ test("global extension configuration is opt-in and remote URLs require HTTPS and
     write(json);
     assert.equal(readConfig(dir), undefined, json);
   }
-  for (const url of ["bad", "http://192.168.0.1:47832", "http://user@localhost", "http://127.0.0.1/private",
-    "http://localhost/?key=hidden", "http://localhost/#anchor", "file:///tmp"]) {
+  for (const url of ["bad", "http://user@localhost", "http://127.0.0.1/private", "http://localhost/?key=hidden",
+    "http://localhost/#anchor", "file:///tmp", "http://0.0.0.0", "http://8.8.8.8", "http://172.15.1.1",
+    "http://172.32.1.1", "http://192.169.1.1", "http://[::1]", "http://host.lan:47832"]) {
     configure({ url });
     assert.equal(readConfig(dir, token), undefined, url);
   }
@@ -47,6 +48,13 @@ test("global extension configuration is opt-in and remote URLs require HTTPS and
   assert.equal(local?.endpoint.href, "http://127.0.0.1:47832/v1/snapshot");
   write('\uFEFF{"url":"http://localhost:47832"}');
   assert.equal(readConfig(dir)?.endpoint.origin, "http://localhost:47832");
+  for (const host of ["10.0.0.1", "172.16.0.1", "172.31.0.1", "192.168.0.1"]) {
+    const url = `http://${host}:47832`;
+    configure({ url });
+    const lan = readConfig(dir);
+    assert.equal(lan?.endpoint.href, `${url}/v1/snapshot`);
+    assert.equal(lan?.token, undefined);
+  }
   configure({ url: "https://host.test:47832", token });
   assert.equal(readConfig(dir), undefined);
   assert.equal(readConfig(dir, "short"), undefined);

@@ -23,8 +23,12 @@ public partial class MainWindow : Window
         Summary.Text = rows.Length == 0 ? "No Pi sessions connected" : $"{live} online · {asking} waiting";
     }
 
-    public void SetReceiverMode(int port, bool https) =>
-        ReceiverMode.Text = $"Port {port} · {(https ? "Guest HTTPS enabled" : "This PC only")} · Reply in the Pi terminal.";
+    public void SetReceiverMode(ReceiverOptions options)
+    {
+        var mode = options.HttpsAddress != null ? "Guest HTTPS enabled"
+            : options.HttpAddress != null ? "LAN HTTP enabled" : "This PC only";
+        ReceiverMode.Text = $"Port {options.Port} · {mode} · Reply in the Pi terminal.";
+    }
 
     public void AllowClose() => Closing -= HideToTray;
 

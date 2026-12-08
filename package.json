@@ -1,6 +1,6 @@
 {
   "name": "pi-pulse",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Report Pi's current session status to the Pi Pulse Windows tray app.",
   "license": "MIT",

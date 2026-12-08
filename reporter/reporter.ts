@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { isIPv4 } from "node:net";
 import { join } from "node:path";
 
 export type Config = { endpoint: URL; environment: string; token?: string };
@@ -22,7 +23,7 @@ export function readConfig(agentDir: string, token?: string): Config | undefined
     if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/") return;
     if (token && !/^[!-~]{32,256}$/.test(token)) return;
     if (endpoint.protocol === "http:") {
-      if (!["127.0.0.1", "localhost"].includes(endpoint.hostname)) return;
+      if (!["127.0.0.1", "localhost"].includes(endpoint.hostname) && !isPrivateIPv4(endpoint.hostname)) return;
     } else if (endpoint.protocol !== "https:" || !token) {
       return;
     }
@@ -31,6 +32,12 @@ export function readConfig(agentDir: string, token?: string): Config | undefined
   } catch {
     return;
   }
+}
+
+function isPrivateIPv4(host: string): boolean {
+  if (!isIPv4(host)) return false;
+  const [first, second] = host.split(".").map(Number);
+  return first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168);
 }
 
 type Post = (config: Config, payload: string, signal: AbortSignal) => Promise<number | undefined>;
