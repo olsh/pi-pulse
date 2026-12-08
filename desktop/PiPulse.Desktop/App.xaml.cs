@@ -69,7 +69,14 @@ public partial class App
         };
         _menu.Items.Add(alwaysOnTop);
         _menu.Items.Add(new Forms.ToolStripSeparator());
-        _menu.Items.Add("Exit", null, (_, _) => Shutdown());
+        _menu.Items.Add(
+            "Exit",
+            null,
+            (_, _) =>
+            {
+                panel.AllowClose();
+                Shutdown();
+            });
         _tray = new Forms.NotifyIcon { Icon = _icon, Text = "Pi Pulse", ContextMenuStrip = _menu, Visible = true };
         _tray.MouseClick += (_, args) =>
         {
@@ -113,7 +120,6 @@ public partial class App
     protected override void OnExit(ExitEventArgs e)
     {
         _timer?.Stop();
-        _panel?.AllowClose();
         if (_tray != null) _tray.Visible = false;
         _tray?.Dispose();
         _menu?.Dispose();
