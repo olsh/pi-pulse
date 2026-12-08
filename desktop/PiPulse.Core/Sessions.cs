@@ -53,7 +53,7 @@ public sealed class SessionStore(TimeProvider? time = null)
         }
     }
 
-    public (SessionRow[] Rows, SessionRow[] Notifications) Read()
+    public (SessionRow[] Rows, SessionRow[] Notifications) Read(int notificationLimit = int.MaxValue)
     {
         lock (_gate)
         {
@@ -64,19 +64,20 @@ public sealed class SessionStore(TimeProvider? time = null)
             foreach (var (id, entry) in _entries)
             {
                 var age = _time.GetElapsedTime(entry.Seen, now);
-                if (entry.Pending)
-                    _entries[id] = entry with { Pending = false };
-
-                if (age >= ExpireAfter) continue;
                 var status = age >= DisconnectAfter ? Status.Disconnected : entry.Snapshot.State switch
                 {
                     "ask" => Status.Ask,
                     "working" => Status.Working,
                     _ => Status.Ready,
                 };
+                var notify = entry.Pending && status == Status.Ask && notifications.Count < notificationLimit;
+                if (entry.Pending && (status != Status.Ask || notify))
+                    _entries[id] = entry with { Pending = false };
+
+                if (age >= ExpireAfter) continue;
                 var row = new SessionRow(id, entry.Snapshot.Title, entry.Snapshot.Environment, status);
                 rows.Add(row);
-                if (entry.Pending && status == Status.Ask) notifications.Add(row);
+                if (notify) notifications.Add(row);
             }
             return (rows.OrderBy(row => row.Status)
                 .ThenBy(row => row.Environment, StringComparer.OrdinalIgnoreCase)

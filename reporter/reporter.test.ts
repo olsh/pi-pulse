@@ -110,6 +110,24 @@ test("Pi hooks preserve Working across Ask, read Pi's title, and preserve instan
   emit("ui_prompt_end");
   await until(() => bodies.at(-1)?.state === "ready");
   assert.equal(bodies.filter(body => body.announce).length, 3);
+
+  emit("session_before_compact", { reason: "manual" });
+  await until(() => bodies.at(-1)?.state === "working");
+  emit("session_compact_failed", { reason: "manual", aborted: true });
+  await until(() => bodies.at(-1)?.state === "ready");
+  emit("session_before_compact", { reason: "manual" });
+  await until(() => bodies.at(-1)?.state === "working");
+  emit("session_compact", { reason: "manual" });
+  await until(() => bodies.at(-1)?.state === "ready");
+
+  emit("agent_start");
+  await until(() => bodies.at(-1)?.state === "working");
+  emit("session_before_compact", { reason: "threshold" });
+  emit("session_compact", { reason: "threshold" });
+  await wait(25);
+  assert.equal(bodies.at(-1)?.state, "working");
+  emit("agent_settled");
+  await until(() => bodies.at(-1)?.state === "ready");
 });
 
 test("a stalled receiver holds at most one request; the latest state wins", async (t) => {

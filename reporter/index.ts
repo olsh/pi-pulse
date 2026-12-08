@@ -15,18 +15,31 @@ export default function (pi: ExtensionAPI) {
   const instance = globals[instanceKey] ??= { id: randomUUID(), sequence: 0, askId: 0 };
   let reporter: Reporter | undefined;
   let folder = "Pi";
+  let agentWorking = false;
+  let compacting = false;
+  const updateWorking = () => reporter?.setWorking(agentWorking || compacting);
   const ensureReporter = (ctx: ExtensionContext) => {
     if (!reporter) {
       folder = basename(ctx.cwd) || "Pi";
       reporter = new Reporter(config, instance, pi.getSessionName() || folder);
+      updateWorking();
       reporter.start();
     }
     return reporter;
   };
   pi.on("session_start", (_event, ctx) => { ensureReporter(ctx); });
   pi.on("session_info_changed", (event) => reporter?.rename(event.name || folder));
-  pi.on("agent_start", () => reporter?.setWorking(true));
-  pi.on("agent_settled", () => reporter?.setWorking(false));
+  pi.on("agent_start", () => { agentWorking = true; updateWorking(); });
+  pi.on("agent_settled", () => { agentWorking = false; updateWorking(); });
+  // Automatic compaction is part of the agent run. Manual compaction is not.
+  const setCompacting = (reason: string, value: boolean) => {
+    if (reason !== "manual") return;
+    compacting = value;
+    updateWorking();
+  };
+  pi.on("session_before_compact", (event) => setCompacting(event.reason, true));
+  pi.on("session_compact", (event) => setCompacting(event.reason, false));
+  pi.on("session_compact_failed", (event) => setCompacting(event.reason, false));
   // Pi coalesces the outer span. A startup prompt can arrive before our
   // session_start handler; use the context but never inspect the prompt payload.
   pi.on("ui_prompt_start", (_event, ctx) => ensureReporter(ctx).beginAsk());
@@ -34,5 +47,7 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_shutdown", () => {
     reporter?.stop();
     reporter = undefined;
+    agentWorking = false;
+    compacting = false;
   });
 }

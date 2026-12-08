@@ -20,6 +20,7 @@ public partial class App : Application
     private Icon? _icon;
     private DispatcherTimer? _timer;
     private SessionRow[] _rows = [];
+    private long _nextNotificationAt;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -60,6 +61,8 @@ public partial class App : Application
             if (args.Button == Forms.MouseButtons.Left) ShowPanel();
         };
 
+        _tray.BalloonTipClosed += (_, _) => _nextNotificationAt = 0;
+
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _timer.Tick += (_, _) => Refresh();
         _timer.Start();
@@ -76,15 +79,21 @@ public partial class App : Application
 
     private void Refresh()
     {
-        var (rows, notifications) = _store.Read();
+        var now = Environment.TickCount64;
+        var (rows, notifications) = _store.Read(notificationLimit: now >= _nextNotificationAt ? 1 : 0);
         if (!_rows.SequenceEqual(rows))
         {
             _rows = rows;
             _panel!.SetRows(rows);
         }
-        foreach (var row in notifications)
-            _tray!.ShowBalloonTip(5_000, "Pi Pulse · Input needed",
+        if (notifications.FirstOrDefault() is { } row)
+        {
+            // Reusing the tray icon immediately can replace an earlier balloon.
+            // The shell may suppress the popup and never send a closed event.
+            _nextNotificationAt = now + 15_000;
+            _tray!.ShowBalloonTip(10_000, "Pi Pulse · Input needed",
                 $"{row.Title} ({row.Environment}) is waiting. Reply in its Pi terminal.", Forms.ToolTipIcon.Info);
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

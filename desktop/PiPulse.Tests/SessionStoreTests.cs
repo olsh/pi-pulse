@@ -80,6 +80,30 @@ public class SessionStoreTests
     }
 
     [Fact]
+    public void KeepsSimultaneousAlertsPendingUntilTheTrayCanPresentThem()
+    {
+        var clock = new Clock();
+        var store = new SessionStore(clock);
+        var a = Ready(Guid.NewGuid()) with { State = "ask", AskId = 1, Announce = true };
+        var b = a with { InstanceId = Guid.NewGuid() };
+        var c = a with { InstanceId = Guid.NewGuid() };
+        store.Accept(a);
+        store.Accept(b);
+        store.Accept(c);
+        var paused = store.Read(notificationLimit: 0);
+        Assert.Equal(3, paused.Rows.Length);
+        Assert.Empty(paused.Notifications);
+        var first = Assert.Single(store.Read(notificationLimit: 1).Notifications);
+        var second = Assert.Single(store.Read(notificationLimit: 1).Notifications);
+        Assert.NotEqual(first.InstanceId, second.InstanceId);
+        clock.Advance(SessionStore.DisconnectAfter);
+        Assert.Empty(store.Read(notificationLimit: 0).Notifications);
+        foreach (var ask in new[] { a, b, c })
+            store.Accept(ask with { Sequence = 2, Announce = false });
+        Assert.Empty(store.Read(notificationLimit: 1).Notifications);
+    }
+
+    [Fact]
     public void FreshReceiverRendersAHeartbeatWithoutNotifying()
     {
         var fresh = new SessionStore();
