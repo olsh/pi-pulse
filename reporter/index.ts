@@ -20,8 +20,9 @@ export default function (pi: ExtensionAPI) {
   const updateWorking = () => reporter?.setWorking(agentWorking || compacting);
   const ensureReporter = (ctx: ExtensionContext) => {
     if (!reporter) {
-      folder = basename(ctx.cwd) || "Pi";
-      reporter = new Reporter(config, instance, pi.getSessionName() || folder);
+      const directory = basename(ctx.cwd);
+      folder = directory || "Pi";
+      reporter = new Reporter(config, instance, pi.getSessionName() || folder, directory);
       updateWorking();
       reporter.start();
     }

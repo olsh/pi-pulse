@@ -6,10 +6,10 @@ Pi Pulse is a Windows tray panel for Pi coding-agent sessions. It shows **Ready*
 
 ## Install on one Windows PC
 
-1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.3.0/PiPulse-win-x64.zip), extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose **Exit** to stop the receiver.
+1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.4.0/PiPulse-win-x64.zip), extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose **Exit** to stop the receiver.
 2. With Pi 1.8.x, install one copy of the reporter. If switching from an older release or a local checkout, remove the
    old reporter with `pi remove <source>` (use the source shown by `pi list`). Then run
-   `pi install git:github.com/olsh/pi-pulse@v0.3.0`.
+   `pi install git:github.com/olsh/pi-pulse@v0.4.0`.
    For development, use `pi install .` from a checkout instead.
 3. Create `~/.pi/agent/extensions/pi-pulse.json` (under your custom Pi agent directory if you use one):
 
@@ -23,7 +23,12 @@ Pi Pulse is a Windows tray panel for Pi coding-agent sessions. It shows **Ready*
 4. Start Pi or run `/reload` in an open Pi session. **Always on top** is enabled by default. To change it,
    right-click the tray icon and select **Always on top**. Pi Pulse remembers your choice after a restart.
 
-Pi Pulse uses Pi's existing session name (including names from `pi-convo-title` and `/name`), or the project folder name if there isn't one. A prompt from `pi-ask` or another blocking Pi extension dialog temporarily overrides Ready or Working. Pi Pulse submits one Windows notification per Ask; Windows notification settings and Do Not Disturb can suppress it. Reports are best effort, so an Ask may be shown without a notification if the receiver cannot be reached when it is first announced.
+Pi Pulse uses Pi's existing session name (including names from `pi-convo-title` and `/name`) and wraps long names.
+The session's working directory name appears below the title, without its parent path. An unnamed session shows the
+directory name just once. The subtitle requires an updated desktop app and reporter. A prompt from `pi-ask` or
+another blocking Pi extension dialog temporarily overrides Ready or Working. Pi Pulse submits one Windows notification
+per Ask; Windows notification settings and Do Not Disturb can suppress it. Reports are best effort, so an Ask may be
+shown without a notification if the receiver cannot be reached when it is first announced.
 
 ### Configuration
 
@@ -144,6 +149,9 @@ npm run check
 npm test
 ```
 
-The desktop hosts its receiver in the WPF process. Data stays in memory. The reporter sends a random process ID, sequence and Ask counters, title/folder label, environment label, and status over HTTP(S); it never sends prompt text, answers, transcripts, full paths, or saved session IDs. Use the extension only with a receiver you control: titles and folder names are visible to that receiver.
+The desktop hosts its receiver in the WPF process. Data stays in memory. The reporter sends a random process ID,
+sequence and Ask counters, session title, directory basename, environment label, and status over HTTP(S); it never
+sends prompt text, answers, transcripts, full paths, or saved session IDs. Use the extension only with a receiver you
+control: titles and folder names are visible to that receiver.
 
 Snapshots are sent on changes and every five seconds. Old or duplicate sequences cannot refresh a row. After 25 seconds without a fresh snapshot the row shows **Disconnected** (not Ask); after 90 seconds it is hidden. A restarted receiver repopulates from heartbeats without repeating already attempted notifications. A normal exit also ages out if no new reports arrive. See [the smoke checklist](docs/testing.md) for hands-on validation.

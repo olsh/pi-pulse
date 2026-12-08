@@ -105,12 +105,56 @@ public class ReceiverTests
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
         using var good = await client.PostAsJsonAsync("/v1/snapshot", snapshot, timeout.Token);
         Assert.Equal(HttpStatusCode.NoContent, good.StatusCode);
+        var legacyRow = Assert.Single(
+            store.Read()
+                .Rows);
+        Assert.Equal(snapshot.InstanceId, legacyRow.InstanceId);
+        Assert.Null(legacyRow.DirectorySubtitle);
+
+        const string directory = "pi-pulse % café";
+        const string directoryHeader = "Pi-Pulse-Directory";
+        client.DefaultRequestHeaders.Add(directoryHeader, Uri.EscapeDataString(directory));
+        using var named = await client.PostAsJsonAsync(
+            "/v1/snapshot",
+            snapshot with { Sequence = 2, Title = "Redesign the panel" },
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.NoContent, named.StatusCode);
         Assert.Equal(
-            snapshot.InstanceId,
+            directory,
             Assert.Single(
                     store.Read()
                         .Rows)
-                .InstanceId);
+                .DirectorySubtitle);
+
+        using var unnamed = await client.PostAsJsonAsync(
+            "/v1/snapshot",
+            snapshot with { Sequence = 3, Title = directory },
+            timeout.Token);
+        Assert.Equal(HttpStatusCode.NoContent, unnamed.StatusCode);
+        Assert.Null(
+            Assert.Single(
+                    store.Read()
+                        .Rows)
+                .DirectorySubtitle);
+        client.DefaultRequestHeaders.Remove(directoryHeader);
+
+        long sequence = 3;
+        foreach (var badDirectory in new[]
+                     { @"C:\private\pi-pulse", "/private/pi-pulse", "bad\nname", new string('x', 161) })
+        {
+            client.DefaultRequestHeaders.Add(directoryHeader, Uri.EscapeDataString(badDirectory));
+            using var ignored = await client.PostAsJsonAsync(
+                "/v1/snapshot",
+                snapshot with { Sequence = ++sequence },
+                timeout.Token);
+            Assert.Equal(HttpStatusCode.NoContent, ignored.StatusCode);
+            Assert.Null(
+                Assert.Single(
+                        store.Read()
+                            .Rows)
+                    .Directory);
+            client.DefaultRequestHeaders.Remove(directoryHeader);
+        }
 
         using var invalid = await client.PostAsJsonAsync(
             "/v1/snapshot",

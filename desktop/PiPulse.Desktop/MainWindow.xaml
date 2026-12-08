@@ -86,17 +86,32 @@
                                                     <ColumnDefinition Width="{StaticResource EnvironmentColumnWidth}" />
                                                     <ColumnDefinition Width="{StaticResource StatusColumnWidth}" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}"
-                                                           VerticalAlignment="Center"
-                                                           FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                                           Margin="0,0,7,0" />
+                                                <StackPanel VerticalAlignment="Center" Margin="0,0,7,0">
+                                                    <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}"
+                                                               FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding DirectorySubtitle}"
+                                                               ToolTip="{Binding DirectorySubtitle}"
+                                                               Foreground="{StaticResource Muted}" FontSize="11"
+                                                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DirectorySubtitle}"
+                                                                            Value="{x:Null}">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding Environment}"
                                                            ToolTip="{Binding Environment}"
                                                            VerticalAlignment="Center"
                                                            Foreground="{StaticResource Muted}"
                                                            TextTrimming="CharacterEllipsis" Margin="0,0,4,0" />
-                                                <Border Grid.Column="2" HorizontalAlignment="Right" Padding="8,4"
-                                                        CornerRadius="12">
+                                                <Border Grid.Column="2" HorizontalAlignment="Right"
+                                                        VerticalAlignment="Center" Padding="8,4" CornerRadius="12">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="Background" Value="#EFF0F4" />

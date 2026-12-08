@@ -6,8 +6,10 @@ for both sessions. Install `pi-ask` for the session that will request input.
 Use Pi 1.8.x.
 
 1. Start both sessions. Check that two rows appear with project folder names,
-   even if both folders are the same. Rename a session with `/name` and confirm
-   that the same row updates without waiting for a heartbeat.
+   even if both folders are the same. Give a session a long title with `/name`.
+   Confirm that the title wraps as you resize the panel and the row updates
+   without waiting for a heartbeat. Verify that the folder name (not its path)
+   appears under the new title and isn't repeated for an unnamed session.
 2. Keep one agent busy (e.g. ask it to run a harmless wait command). In the
    other, have the agent call `ask_user` with two simple choices. Verify the
    Ask row sorts above Working. Leave Ask open for at least two heartbeats

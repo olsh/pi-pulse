@@ -106,6 +106,8 @@ public sealed class Receiver : IAsyncDisposable
 {
     private const int BodyLimit = 4096;
 
+    private const int DirectoryNameLimit = 160;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -202,7 +204,9 @@ public sealed class Receiver : IAsyncDisposable
                     }
 
                     if (snapshot is null || !snapshot.IsValid()) return Results.BadRequest();
-                    return store.Accept(snapshot) ? Results.NoContent() : Results.StatusCode(503);
+                    return store.Accept(snapshot, ReadDirectoryName(request))
+                        ? Results.NoContent()
+                        : Results.StatusCode(503);
                 });
         }
         catch
@@ -238,6 +242,21 @@ public sealed class Receiver : IAsyncDisposable
     {
         if (_certificates == null) return;
         foreach (var certificate in _certificates) certificate.Dispose();
+    }
+
+    private static string? ReadDirectoryName(HttpRequest request)
+    {
+        var values = request.Headers["Pi-Pulse-Directory"];
+        // A UTF-16 code unit can take up to nine characters when percent-encoded as UTF-8.
+        if (values.Count != 1 || values[0] is not { Length: > 0 and <= DirectoryNameLimit * 9 } encoded)
+            return null;
+
+        var directory = Uri.UnescapeDataString(encoded);
+        return directory.Length <= DirectoryNameLimit && directory is not ("." or "..") &&
+               !string.IsNullOrWhiteSpace(directory) && !directory.Contains('/') && !directory.Contains('\\') &&
+               !directory.Any(c => char.IsControl(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format)
+            ? directory
+            : null;
     }
 
     private static byte[] Hash(string value) => SHA256.HashData(Encoding.UTF8.GetBytes(value));

@@ -1,7 +1,13 @@
 namespace PiPulse.Core;
 
-public sealed record Snapshot(Guid InstanceId, long Sequence, string Title, string Environment,
-    string State, long? AskId, bool Announce)
+public sealed record Snapshot(
+    Guid InstanceId,
+    long Sequence,
+    string Title,
+    string Environment,
+    string State,
+    long? AskId,
+    bool Announce)
 {
     public bool IsValid() =>
         InstanceId != Guid.Empty && Sequence > 0 && IsDisplayText(Title, 160) &&
@@ -12,26 +18,48 @@ public sealed record Snapshot(Guid InstanceId, long Sequence, string Title, stri
         !string.IsNullOrWhiteSpace(value) && value.Length <= max && !value.Any(char.IsControl);
 }
 
-public enum Status { Ask, Working, Ready, Disconnected }
+public enum Status
+{
+    Ask,
 
-public sealed record SessionRow(Guid InstanceId, string Title, string Environment, Status Status);
+    Working,
+
+    Ready,
+
+    Disconnected
+}
+
+public sealed record SessionRow(
+    Guid InstanceId,
+    string Title,
+    string Environment,
+    Status Status,
+    string? Directory = null)
+{
+    public string? DirectorySubtitle => string.Equals(Directory, Title, StringComparison.Ordinal) ? null : Directory;
+}
 
 public sealed class SessionStore(TimeProvider? time = null)
 {
     public static readonly TimeSpan DisconnectAfter = TimeSpan.FromSeconds(25);
+
     public static readonly TimeSpan ExpireAfter = TimeSpan.FromSeconds(90);
+
     private static readonly TimeSpan ForgetAfter = TimeSpan.FromMinutes(5);
+
     private const int Capacity = 1024;
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
+
     private readonly object _gate = new();
+
     private readonly Dictionary<Guid, Entry> _entries = new();
 
-    private sealed record Entry(Snapshot Snapshot, long Seen, long LastAnnouncement, bool Pending);
+    private sealed record Entry(Snapshot Snapshot, string? Directory, long Seen, long LastAnnouncement, bool Pending);
 
     // Returns false only when a previously unseen instance cannot be admitted.
     // Duplicate/old deliveries do not refresh liveness or replace newer state.
-    public bool Accept(Snapshot snapshot)
+    public bool Accept(Snapshot snapshot, string? directory = null)
     {
         lock (_gate)
         {
@@ -43,12 +71,13 @@ public sealed class SessionStore(TimeProvider? time = null)
 
             var last = previous?.LastAnnouncement ?? 0;
             var pending = previous?.Pending == true && previous.Snapshot.AskId == snapshot.AskId;
-            if (snapshot.Announce && snapshot.AskId is long askId && askId > last)
+            if (snapshot is { Announce: true, AskId: { } askId } && askId > last)
             {
                 pending = true;
                 last = askId;
             }
-            _entries[snapshot.InstanceId] = new(snapshot, now, last, pending);
+
+            _entries[snapshot.InstanceId] = new(snapshot, directory, now, last, pending);
             return true;
         }
     }
@@ -64,25 +93,29 @@ public sealed class SessionStore(TimeProvider? time = null)
             foreach (var (id, entry) in _entries)
             {
                 var age = _time.GetElapsedTime(entry.Seen, now);
-                var status = age >= DisconnectAfter ? Status.Disconnected : entry.Snapshot.State switch
-                {
-                    "ask" => Status.Ask,
-                    "working" => Status.Working,
-                    _ => Status.Ready,
-                };
+                var status = age >= DisconnectAfter
+                    ? Status.Disconnected
+                    : entry.Snapshot.State switch
+                    {
+                        "ask" => Status.Ask,
+                        "working" => Status.Working,
+                        _ => Status.Ready,
+                    };
                 var notify = entry.Pending && status == Status.Ask && notifications.Count < notificationLimit;
                 if (entry.Pending && (status != Status.Ask || notify))
                     _entries[id] = entry with { Pending = false };
 
                 if (age >= ExpireAfter) continue;
-                var row = new SessionRow(id, entry.Snapshot.Title, entry.Snapshot.Environment, status);
+                var row = new SessionRow(id, entry.Snapshot.Title, entry.Snapshot.Environment, status, entry.Directory);
                 rows.Add(row);
                 if (notify) notifications.Add(row);
             }
+
             return (rows.OrderBy(row => row.Status)
                 .ThenBy(row => row.Environment, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(row => row.Title, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(row => row.InstanceId).ToArray(), notifications.ToArray());
+                .ThenBy(row => row.InstanceId)
+                .ToArray(), notifications.ToArray());
         }
     }
 
@@ -90,7 +123,8 @@ public sealed class SessionStore(TimeProvider? time = null)
     {
         // Keep the sequence watermark briefly after removing the visible row.
         foreach (var id in _entries.Where(pair => _time.GetElapsedTime(pair.Value.Seen, now) >= ForgetAfter)
-                     .Select(pair => pair.Key).ToArray())
+                     .Select(pair => pair.Key)
+                     .ToArray())
             _entries.Remove(id);
     }
 }
