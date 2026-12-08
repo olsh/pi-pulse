@@ -8,13 +8,13 @@ original terminal; Pi Pulse cannot send answers or focus a terminal.
 
 ## Install on one Windows PC
 
-1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.5.0/PiPulse-win-x64.zip),
+1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.5.1/PiPulse-win-x64.zip),
    extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a
    separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose
    **Exit** to stop the receiver.
 2. With Pi 1.8.x, install one copy of the reporter. If switching from an older release or a local checkout, remove the
    old reporter with `pi remove <source>` (use the source shown by `pi list`). Then run
-   `pi install git:github.com/olsh/pi-pulse@v0.5.0`.
+   `pi install git:github.com/olsh/pi-pulse@v0.5.1`.
    For development, use `pi install .` from a checkout instead.
 3. Create `~/.pi/agent/extensions/pi-pulse.json` (under your custom Pi agent directory if you use one):
 
@@ -39,7 +39,7 @@ notification if the receiver cannot be reached when it is first announced.
 
 ### Global hotkey
 
-Right-click the tray icon and enable **Toggle panel with Ctrl+Alt+Shift+F10**. The shortcut is off by default. Once
+Right-click the tray icon and enable **Toggle panel with Ctrl+Alt+Shift+F8**. The shortcut is off by default. Once
 enabled, it hides a visible panel or brings back a hidden or minimized one. Pi Pulse remembers the setting. If Windows
 says the shortcut is unavailable, free it in the other app, then turn the setting off if checked and enable it again.
 

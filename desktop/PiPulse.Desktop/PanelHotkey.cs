@@ -6,7 +6,7 @@ namespace PiPulse.Desktop;
 
 internal sealed class PanelHotkey : IDisposable
 {
-    public const string Shortcut = "Ctrl+Alt+Shift+F10";
+    public const string Shortcut = "Ctrl+Alt+Shift+F8";
 
     private const int HotkeyId = 1;
 
@@ -20,7 +20,7 @@ internal sealed class PanelHotkey : IDisposable
 
     private const uint ModNoRepeat = 0x4000;
 
-    private const uint VkF10 = 0x79;
+    private const uint VkF8 = 0x77;
 
     private readonly HwndSource _source;
 
@@ -39,7 +39,7 @@ internal sealed class PanelHotkey : IDisposable
     {
         if (_source.IsDisposed) return false;
         if (!_enabled)
-            _enabled = RegisterHotKey(_source.Handle, HotkeyId, ModControl | ModAlt | ModShift | ModNoRepeat, VkF10);
+            _enabled = RegisterHotKey(_source.Handle, HotkeyId, ModControl | ModAlt | ModShift | ModNoRepeat, VkF8);
         return _enabled;
     }
 
@@ -57,7 +57,7 @@ internal sealed class PanelHotkey : IDisposable
 
     private IntPtr OnMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message == WmHotkey && wParam == (IntPtr)HotkeyId && _enabled)
+        if (message == WmHotkey && wParam == HotkeyId && _enabled)
         {
             handled = true;
             _toggle();

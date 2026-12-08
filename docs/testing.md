@@ -38,7 +38,7 @@ Use Pi 1.8.x.
    other windows can cover the panel. Exit via the tray, restart, and confirm
    it is still unchecked. Re-enable it and confirm it stays checked after
    another restart.
-8. Check that **Toggle panel with Ctrl+Alt+Shift+F10** is off by default. Enable
+8. Check that **Toggle panel with Ctrl+Alt+Shift+F8** is off by default. Enable
    it, put another app in the foreground, and press the shortcut: Pi Pulse
    should hide, then show on the next press. Check that the shortcut restores
    a minimized panel and toggles just once when held. Restart Pi Pulse and
