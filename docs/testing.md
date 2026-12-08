@@ -1,0 +1,28 @@
+# Manual smoke checklist
+
+Use disposable Pi sessions and generic display labels. Start Pi Pulse, install
+the reporter in both terminals, and set the same host receiver URL. Install
+`pi-ask` in the terminal that will request input. Use Pi 1.8.x.
+
+1. Start both sessions. Check that two rows appear with project folder names,
+   even if both folders are the same. Rename a session with `/name` and confirm
+   that the same row updates without waiting for a heartbeat.
+2. Keep one agent busy (e.g. ask it to run a harmless wait command). In the
+   other, have the agent call `ask_user` with two simple choices. Verify the
+   Ask row sorts above Working. Leave Ask open for at least two heartbeats
+   and check that Windows is notified only once (allow notifications on the
+   test desktop).
+3. Answer or dismiss in the original Pi terminal. Ask should clear immediately
+   to Working if the agent is still running, then Ready once Pi settles.
+   Repeat with the other exit path if possible.
+4. Leave a new Ask open. Exit Pi Pulse using the tray menu and reopen it.
+   Wait for reports: the two rows should reappear and the old Ask must not
+   notify again.
+5. Force-close the Pi process while it has an open Ask. After 25 seconds its
+   row should say Disconnected, and after 90 seconds it should be gone. The
+   other session should stay connected.
+6. Close the panel, reopen it via the tray, and toggle Always on top. The
+   receiver should keep running while the panel is hidden.
+7. If available, run a reporter in the Hyper-V Windows guest and another in
+   its WSL distro. Independently check health using trusted TLS and verify
+   each label appears. A guest-only success is not a nested WSL test.

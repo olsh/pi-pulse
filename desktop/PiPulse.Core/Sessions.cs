@@ -1,0 +1,95 @@
+namespace PiPulse.Core;
+
+public sealed record Snapshot(Guid InstanceId, long Sequence, string Title, string Environment,
+    string State, long? AskId, bool Announce)
+{
+    public bool IsValid() =>
+        InstanceId != Guid.Empty && Sequence > 0 && IsDisplayText(Title, 160) &&
+        IsDisplayText(Environment, 48) &&
+        (State == "ask" ? AskId is > 0 : (State is "ready" or "working") && AskId is null && !Announce);
+
+    private static bool IsDisplayText(string? value, int max) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length <= max && !value.Any(char.IsControl);
+}
+
+public enum Status { Ask, Working, Ready, Disconnected }
+
+public sealed record SessionRow(Guid InstanceId, string Title, string Environment, Status Status);
+
+public sealed class SessionStore(TimeProvider? time = null)
+{
+    public static readonly TimeSpan DisconnectAfter = TimeSpan.FromSeconds(25);
+    public static readonly TimeSpan ExpireAfter = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan ForgetAfter = TimeSpan.FromMinutes(5);
+    private const int Capacity = 1024;
+
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private readonly object _gate = new();
+    private readonly Dictionary<Guid, Entry> _entries = new();
+
+    private sealed record Entry(Snapshot Snapshot, long Seen, long LastAnnouncement, bool Pending);
+
+    // Returns false only when a previously unseen instance cannot be admitted.
+    // Duplicate/old deliveries do not refresh liveness or replace newer state.
+    public bool Accept(Snapshot snapshot)
+    {
+        lock (_gate)
+        {
+            var now = _time.GetTimestamp();
+            if (_entries.Count >= Capacity) Prune(now);
+            _entries.TryGetValue(snapshot.InstanceId, out var previous);
+            if (previous != null && snapshot.Sequence <= previous.Snapshot.Sequence) return true;
+            if (previous == null && _entries.Count >= Capacity) return false;
+
+            var last = previous?.LastAnnouncement ?? 0;
+            var pending = previous?.Pending == true && previous.Snapshot.AskId == snapshot.AskId;
+            if (snapshot.Announce && snapshot.AskId is long askId && askId > last)
+            {
+                pending = true;
+                last = askId;
+            }
+            _entries[snapshot.InstanceId] = new(snapshot, now, last, pending);
+            return true;
+        }
+    }
+
+    public (SessionRow[] Rows, SessionRow[] Notifications) Read()
+    {
+        lock (_gate)
+        {
+            var now = _time.GetTimestamp();
+            Prune(now);
+            var rows = new List<SessionRow>();
+            var notifications = new List<SessionRow>();
+            foreach (var (id, entry) in _entries)
+            {
+                var age = _time.GetElapsedTime(entry.Seen, now);
+                if (entry.Pending)
+                    _entries[id] = entry with { Pending = false };
+
+                if (age >= ExpireAfter) continue;
+                var status = age >= DisconnectAfter ? Status.Disconnected : entry.Snapshot.State switch
+                {
+                    "ask" => Status.Ask,
+                    "working" => Status.Working,
+                    _ => Status.Ready,
+                };
+                var row = new SessionRow(id, entry.Snapshot.Title, entry.Snapshot.Environment, status);
+                rows.Add(row);
+                if (entry.Pending && status == Status.Ask) notifications.Add(row);
+            }
+            return (rows.OrderBy(row => row.Status)
+                .ThenBy(row => row.Environment, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.InstanceId).ToArray(), notifications.ToArray());
+        }
+    }
+
+    private void Prune(long now)
+    {
+        // Keep the sequence watermark briefly after removing the visible row.
+        foreach (var id in _entries.Where(pair => _time.GetElapsedTime(pair.Value.Seen, now) >= ForgetAfter)
+                     .Select(pair => pair.Key).ToArray())
+            _entries.Remove(id);
+    }
+}

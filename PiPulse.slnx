@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="desktop/PiPulse.Core/PiPulse.Core.csproj" />
+  <Project Path="desktop/PiPulse.Desktop/PiPulse.Desktop.csproj" />
+  <Project Path="desktop/PiPulse.Tests/PiPulse.Tests.csproj" />
+</Solution>

@@ -1,0 +1,21 @@
+{
+  "name": "pi-pulse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Report Pi's current session status to the Pi Pulse Windows tray app.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./reporter/index.ts"]
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test reporter/*.test.ts"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@types/node": "24.12.4",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,105 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Threading;
+using PiPulse.Core;
+using Forms = System.Windows.Forms;
+
+namespace PiPulse.Desktop;
+
+public partial class App : Application
+{
+    private readonly SessionStore _store = new();
+    private Receiver? _receiver;
+    private MainWindow? _panel;
+    private Forms.NotifyIcon? _tray;
+    private Forms.ContextMenuStrip? _menu;
+    private Icon? _icon;
+    private DispatcherTimer? _timer;
+    private SessionRow[] _rows = [];
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        try
+        {
+            var options = ReceiverOptions.FromEnvironment();
+            _receiver = new Receiver(options, _store);
+            await _receiver.StartAsync();
+            StartDesktop(options);
+        }
+        catch (Exception error)
+        {
+            // Never surface certificate paths, passwords, or listener settings from an exception.
+            var detail = error is InvalidOperationException &&
+                error.Message.StartsWith("PI_PULSE_", StringComparison.Ordinal)
+                ? error.Message
+                : "Check for another Pi Pulse process or a port conflict. If using guest HTTPS, check the private address and PFX.";
+            MessageBox.Show(detail, "Pi Pulse couldn't start", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    private void StartDesktop(ReceiverOptions options)
+    {
+        var resource = GetResourceStream(new Uri("Pulse.ico", UriKind.Relative));
+        using Stream stream = resource.Stream;
+        _icon = new Icon(stream, 32, 32);
+        _panel = new MainWindow();
+        MainWindow = _panel;
+        _panel.SetReceiverMode(options.Port, options.HttpsAddress != null);
+        _menu = new Forms.ContextMenuStrip();
+        _menu.Items.Add("Show Pi Pulse", null, (_, _) => ShowPanel());
+        _menu.Items.Add("Exit", null, (_, _) => Shutdown());
+        _tray = new Forms.NotifyIcon { Icon = _icon, Text = "Pi Pulse", ContextMenuStrip = _menu, Visible = true };
+        _tray.MouseClick += (_, args) =>
+        {
+            if (args.Button == Forms.MouseButtons.Left) ShowPanel();
+        };
+
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _timer.Tick += (_, _) => Refresh();
+        _timer.Start();
+        ShowPanel();
+    }
+
+    private void ShowPanel()
+    {
+        if (_panel == null) return;
+        _panel.Show();
+        if (_panel.WindowState == WindowState.Minimized) _panel.WindowState = WindowState.Normal;
+        _panel.Activate();
+    }
+
+    private void Refresh()
+    {
+        var (rows, notifications) = _store.Read();
+        if (!_rows.SequenceEqual(rows))
+        {
+            _rows = rows;
+            _panel!.SetRows(rows);
+        }
+        foreach (var row in notifications)
+            _tray!.ShowBalloonTip(5_000, "Pi Pulse · Input needed",
+                $"{row.Title} ({row.Environment}) is waiting. Reply in its Pi terminal.", Forms.ToolTipIcon.Info);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _timer?.Stop();
+        _panel?.AllowClose();
+        if (_tray != null) _tray.Visible = false;
+        _tray?.Dispose();
+        _menu?.Dispose();
+        _icon?.Dispose();
+        if (_receiver != null)
+        {
+            try { Task.Run(async () => await _receiver.DisposeAsync()).GetAwaiter().GetResult(); }
+            catch (OperationCanceledException) { }
+        }
+        base.OnExit(e);
+    }
+}

@@ -1,0 +1,91 @@
+<Window x:Class="PiPulse.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pi Pulse" Icon="Pulse.ico" Width="430" Height="345" MinWidth="350" MinHeight="255"
+        WindowStartupLocation="CenterScreen" Background="#101621" Foreground="#EEF3FE"
+        FontFamily="Segoe UI" UseLayoutRounding="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Muted" Color="#A9B8CF"/>
+        <Style x:Key="ColumnLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="16,12,16,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,14" LastChildFill="True">
+            <CheckBox x:Name="Pin" DockPanel.Dock="Right" VerticalAlignment="Center"
+                      Foreground="#EEF3FE" Content="Always on top" Padding="4,0,0,0"
+                      IsChecked="{Binding Topmost, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}"/>
+            <StackPanel>
+                <TextBlock Text="Pi Pulse" FontSize="23" FontWeight="SemiBold"/>
+                <TextBlock x:Name="Summary" Text="No Pi sessions connected" Foreground="{StaticResource Muted}"/>
+            </StackPanel>
+        </DockPanel>
+        <Grid Grid.Row="1" Margin="10,0,10,5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" SharedSizeGroup="Title"/>
+                <ColumnDefinition Width="85"/>
+                <ColumnDefinition Width="88"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource ColumnLabel}" Text="SESSION"/>
+            <TextBlock Grid.Column="1" Style="{StaticResource ColumnLabel}" Text="ENVIRONMENT"/>
+            <TextBlock Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource ColumnLabel}" Text="STATUS"/>
+        </Grid>
+        <Border Grid.Row="2" Background="#151D2B" BorderBrush="#29374C" BorderThickness="1" CornerRadius="7" ClipToBounds="True">
+            <Grid>
+                <TextBlock x:Name="EmptyState" Margin="14" TextWrapping="Wrap" Foreground="{StaticResource Muted}"
+                           Text="Waiting for reports. Start Pi with the reporter installed and configured."/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="Sessions" AutomationProperties.Name="Pi sessions">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Padding="9,8" BorderBrush="#29374C" BorderThickness="0,0,0,1">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="85"/>
+                                            <ColumnDefinition Width="88"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" VerticalAlignment="Center"
+                                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,7,0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Environment}" ToolTip="{Binding Environment}"
+                                                   VerticalAlignment="Center" Foreground="{StaticResource Muted}"
+                                                   TextTrimming="CharacterEllipsis" Margin="0,0,4,0"/>
+                                        <Border Grid.Column="2" HorizontalAlignment="Right" Padding="7,3" CornerRadius="7">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#233041"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Ask">
+                                                            <Setter Property="Background" Value="#523A11"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Working">
+                                                            <Setter Property="Background" Value="#1D3C58"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Ready">
+                                                            <Setter Property="Background" Value="#1C4436"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+        <TextBlock x:Name="ReceiverMode" Grid.Row="3" Margin="0,8,0,0" FontSize="11"
+                   Foreground="{StaticResource Muted}" Text="Reply in the original Pi terminal."/>
+    </Grid>
+</Window>

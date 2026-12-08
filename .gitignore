@@ -1,0 +1,13 @@
+node_modules/
+bin/
+obj/
+artifacts/
+TestResults/
+.vs/
+.idea/
+.env*
+*.user
+*.pfx
+*.p12
+*.pem
+*.key

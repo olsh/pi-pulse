@@ -1,0 +1,88 @@
+name: Checks and release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Build and test desktop
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '11.0.x'
+      - run: dotnet build PiPulse.slnx --configuration Release
+      - run: dotnet test PiPulse.slnx --configuration Release --no-build
+      - name: Package self-contained Windows app
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          dotnet publish desktop/PiPulse.Desktop/PiPulse.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true --output artifacts/publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path artifacts/publish/PiPulse.exe) -or -not (Test-Path artifacts/publish/coreclr.dll)) {
+            throw 'Missing executable or bundled runtime'
+          }
+          Compress-Archive -Path artifacts/publish/* -DestinationPath artifacts/PiPulse-win-x64.zip
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: PiPulse-win-x64
+          path: artifacts/PiPulse-win-x64.zip
+          if-no-files-found: error
+
+  reporter:
+    name: Type-check and test reporter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test
+
+  release:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [desktop, reporter]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: PiPulse-win-x64
+      - name: Publish ZIP and pinned reporter instructions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          case "$TAG" in *[!a-zA-Z0-9._-]*) echo 'Unsupported release tag'; exit 1;; esac
+          printf '%s\n' \
+            'Download and extract **PiPulse-win-x64.zip**, then run **PiPulse.exe**.' \
+            'The ZIP bundles the Windows x64 .NET runtime. Keep all extracted files together.' \
+            '' \
+            'Install the matching reporter with Pi 1.8.x:' \
+            '' \
+            '```sh' \
+            "pi install git:github.com/$GH_REPO@$TAG" \
+            '```' \
+            '' \
+            "See the [README](https://github.com/$GH_REPO/blob/$TAG/README.md) for setup and troubleshooting." \
+            > release-notes.md
+          sha256sum PiPulse-win-x64.zip > SHA256SUMS.txt
+          gh release create "$TAG" PiPulse-win-x64.zip SHA256SUMS.txt --verify-tag --title "Pi Pulse $TAG" --notes-file release-notes.md
