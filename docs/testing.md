@@ -38,8 +38,24 @@ Use Pi 1.8.x.
    other windows can cover the panel. Exit via the tray, restart, and confirm
    it is still unchecked. Re-enable it and confirm it stays checked after
    another restart.
-8. If available, run a reporter in the Hyper-V Windows guest and another in
-   its WSL distro. With LAN HTTP enabled and no token configured, check
-   that the private-IP `/health` returns 204 and both labels appear. With
-   guest HTTPS instead, check health using trusted TLS and verify the labels
-   with the shared token. A guest-only success is not a nested WSL test.
+8. Check that **Toggle panel with Ctrl+Alt+Shift+F10** is off by default. Enable
+   it, put another app in the foreground, and press the shortcut: Pi Pulse
+   should hide, then show on the next press. Check that the shortcut restores
+   a minimized panel and toggles just once when held. Restart Pi Pulse and
+   check that the shortcut still works. Disable it and verify the chord no
+   longer toggles the panel. With another app registered for the same chord,
+   check that Pi Pulse reports it unavailable and the tray still works.
+9. With one `1189:8890` USB keypad connected and `MINI KeyBoard` closed, enable **Keypad status lights** in the tray.
+   Check for rainbow with no sessions
+   or only Ready sessions, dark with a Working session, and purple with an
+   Ask even while another session is Working. Leave Ask open across multiple
+   heartbeats; the lights should not blink again on each heartbeat. Clear Ask
+   and verify the lights fall back to Working or Ready as appropriate.
+   Unplug and reconnect during Ask and check that purple returns. Disable the
+   setting and verify the light goes dark and no longer follows session status.
+   Repeat after restart to confirm the setting persists.
+10. If available, run a reporter in the Hyper-V Windows guest and another in
+    its WSL distro. With LAN HTTP enabled and no token configured, check
+    that the private-IP `/health` returns 204 and both labels appear. With
+    guest HTTPS instead, check health using trusted TLS and verify the labels
+    with the shared token. A guest-only success is not a nested WSL test.

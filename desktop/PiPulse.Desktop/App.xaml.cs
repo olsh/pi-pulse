@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using PiPulse.Core;
 using Forms = System.Windows.Forms;
@@ -25,6 +26,10 @@ public partial class App
     private Icon? _icon;
 
     private DispatcherTimer? _timer;
+
+    private PanelHotkey? _panelHotkey;
+
+    private KeypadLights? _keypadLights;
 
     private long _nextNotificationAt;
 
@@ -68,6 +73,20 @@ public partial class App
             DesktopPreferences.SaveAlwaysOnTop(panel.Topmost);
         };
         _menu.Items.Add(alwaysOnTop);
+        var hotkeyItem = new Forms.ToolStripMenuItem($"Toggle panel with {PanelHotkey.Shortcut}");
+        _menu.Items.Add(hotkeyItem);
+        var keypadLights = _keypadLights = new KeypadLights();
+        var keypadItem = new Forms.ToolStripMenuItem("Keypad status lights")
+        {
+            CheckOnClick = true,
+            Checked = DesktopPreferences.LoadKeypadLights(),
+        };
+        keypadItem.CheckedChanged += (_, _) =>
+        {
+            keypadLights.SetEnabled(keypadItem.Checked);
+            DesktopPreferences.SaveKeypadLights(keypadItem.Checked);
+        };
+        _menu.Items.Add(keypadItem);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add(
             "Exit",
@@ -87,8 +106,51 @@ public partial class App
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _timer.Tick += (_, _) => Refresh();
+        Refresh();
+        keypadLights.SetEnabled(keypadItem.Checked);
         _timer.Start();
         ShowPanel();
+        StartPanelHotkey(panel, hotkeyItem);
+    }
+
+    private void StartPanelHotkey(MainWindow panel, Forms.ToolStripMenuItem item)
+    {
+        var label = item.Text;
+        if (PresentationSource.FromVisual(panel) is not HwndSource source)
+        {
+            item.Enabled = false;
+            return;
+        }
+
+        var hotkey = _panelHotkey = new PanelHotkey(source, TogglePanel);
+        item.Checked = DesktopPreferences.LoadPanelHotkey();
+        if (item.Checked && !hotkey.TryEnable()) item.Text = $"{label} (unavailable)";
+
+        item.Click += (_, _) =>
+        {
+            var enable = !item.Checked;
+            if (!enable) hotkey.Disable();
+            else if (!hotkey.TryEnable())
+            {
+                item.Text = $"{label} (unavailable)";
+                MessageBox.Show(
+                    $"Windows couldn't register {PanelHotkey.Shortcut}. Another app may be using it.",
+                    "Pi Pulse shortcut unavailable",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            item.Checked = enable;
+            item.Text = label;
+            DesktopPreferences.SavePanelHotkey(enable);
+        };
+    }
+
+    private void TogglePanel()
+    {
+        if (_panel is { IsVisible: true, WindowState: not WindowState.Minimized } panel) panel.HidePanel();
+        else ShowPanel();
     }
 
     private void ShowPanel()
@@ -104,6 +166,7 @@ public partial class App
         var now = Environment.TickCount64;
         var (rows, notifications) = _store.Read(notificationLimit: now >= _nextNotificationAt ? 1 : 0);
         _panel!.SetRows(rows);
+        _keypadLights?.SetRows(rows);
         if (notifications.FirstOrDefault() is { } row)
         {
             // Reusing the tray icon immediately can replace an earlier balloon.
@@ -120,6 +183,8 @@ public partial class App
     protected override void OnExit(ExitEventArgs e)
     {
         _timer?.Stop();
+        _panelHotkey?.Dispose();
+        _keypadLights?.Dispose();
         if (_tray != null) _tray.Visible = false;
         _tray?.Dispose();
         _menu?.Dispose();

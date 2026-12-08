@@ -16,29 +16,49 @@ internal static class DesktopPreferences
 
     private const string PanelBounds = "PanelBounds";
 
-    public static bool LoadAlwaysOnTop()
+    private const string PanelHotkey = "PanelHotkey";
+
+    private const string KeypadLights = "KeypadLights";
+
+    public static bool LoadAlwaysOnTop() => LoadFlag(AlwaysOnTop, defaultValue: true);
+
+    public static void SaveAlwaysOnTop(bool enabled) => SaveFlag(AlwaysOnTop, enabled);
+
+    public static bool LoadPanelHotkey() => LoadFlag(PanelHotkey, defaultValue: false);
+
+    public static void SavePanelHotkey(bool enabled) => SaveFlag(PanelHotkey, enabled);
+
+    public static bool LoadKeypadLights() => LoadFlag(KeypadLights, defaultValue: false);
+
+    public static void SaveKeypadLights(bool enabled) => SaveFlag(KeypadLights, enabled);
+
+    private static bool LoadFlag(string name, bool defaultValue)
     {
         try
         {
-            // Only an explicit DWORD 0 disables it; the default is enabled.
-            return Registry.GetValue(RegistryPath, AlwaysOnTop, null) is not 0;
+            return Registry.GetValue(RegistryPath, name, null) switch
+            {
+                0 => false,
+                1 => true,
+                _ => defaultValue,
+            };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException)
         {
-            Trace.TraceWarning("Could not read the Pi Pulse Always on top preference.");
-            return true;
+            Trace.TraceWarning($"Could not read the Pi Pulse {name} preference.");
+            return defaultValue;
         }
     }
 
-    public static void SaveAlwaysOnTop(bool enabled)
+    private static void SaveFlag(string name, bool enabled)
     {
         try
         {
-            Registry.SetValue(RegistryPath, AlwaysOnTop, enabled ? 1 : 0, RegistryValueKind.DWord);
+            Registry.SetValue(RegistryPath, name, enabled ? 1 : 0, RegistryValueKind.DWord);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException)
         {
-            Trace.TraceWarning("Could not save the Pi Pulse Always on top preference.");
+            Trace.TraceWarning($"Could not save the Pi Pulse {name} preference.");
         }
     }
 

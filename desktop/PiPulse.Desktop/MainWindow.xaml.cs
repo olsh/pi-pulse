@@ -108,7 +108,9 @@ public partial class MainWindow
         Hide();
     }
 
-    private void HidePanel(object sender, RoutedEventArgs args)
+    private void HidePanel(object sender, RoutedEventArgs args) => HidePanel();
+
+    public void HidePanel()
     {
         SaveBounds();
         Hide();
