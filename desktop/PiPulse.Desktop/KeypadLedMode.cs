@@ -7,6 +7,8 @@ internal enum KeypadLedMode : byte
 {
     Off = 0,
 
+    Purple = 1,
+
     Rainbow = 2
 }
 
@@ -14,11 +16,13 @@ internal static class KeypadLedPolicy
 {
     public static KeypadLedMode ForRows(ReadOnlySpan<SessionRow> rows)
     {
+        var mode = KeypadLedMode.Off;
         foreach (var row in rows)
         {
-            if (row.Status == Status.Working) return KeypadLedMode.Rainbow;
+            if (row.Status == Status.Ask) return KeypadLedMode.Purple;
+            if (row.Status == Status.Working) mode = KeypadLedMode.Rainbow;
         }
 
-        return KeypadLedMode.Off;
+        return mode;
     }
 }

@@ -6,17 +6,22 @@ namespace PiPulse.Tests;
 public sealed class KeypadLedPolicyTests
 {
     [Fact]
-    public void AnyWorkingSessionUsesRainbowEvenWhenAnotherSessionAsks()
+    public void AskUsesPurpleEvenIfAnotherSessionIsWorking()
     {
-        Assert.Equal(KeypadLedMode.Rainbow, ModeFor(Status.Working, Status.Ask));
-        Assert.Equal(KeypadLedMode.Rainbow, ModeFor(Status.Ask, Status.Working));
+        Assert.Equal(KeypadLedMode.Purple, ModeFor(Status.Ask));
+        Assert.Equal(KeypadLedMode.Purple, ModeFor(Status.Working, Status.Ask));
+        Assert.Equal(KeypadLedMode.Purple, ModeFor(Status.Ask, Status.Working));
+    }
+
+    [Fact]
+    public void WorkingWithoutAskUsesRainbow()
+    {
         Assert.Equal(KeypadLedMode.Rainbow, ModeFor(Status.Ready, Status.Working, Status.Disconnected));
     }
 
     [Fact]
-    public void NoWorkingSessionTurnsLightsOff()
+    public void NoAskOrWorkingSessionTurnsLightsOff()
     {
-        Assert.Equal(KeypadLedMode.Off, ModeFor(Status.Ask));
         Assert.Equal(KeypadLedMode.Off, ModeFor(Status.Ready, Status.Disconnected));
         Assert.Equal(KeypadLedMode.Off, ModeFor());
     }

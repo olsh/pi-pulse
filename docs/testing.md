@@ -13,9 +13,10 @@ Use Pi 1.8.x.
 2. Keep one agent busy (e.g. ask it to run a harmless wait command). In the
    other, have the agent call `ask_user` with two simple choices. Verify the
    Ask row sorts above Working and the tray icon switches from pulsing blue
-   to a steady amber `!`. Hover to check the **Input needed** tooltip. Leave
-   Ask open for at least two heartbeats and check that Windows is notified only
-   once (allow notifications on the test desktop).
+   to a solid amber tile with a large dark `!` that is readable at normal
+   tray size. Hover to check the **Input needed** tooltip. Leave Ask open for
+   at least two heartbeats and check that Windows is notified only once (allow
+   notifications on the test desktop).
 3. Answer or dismiss in the original Pi terminal. Ask should clear immediately
    to Working if the agent is still running, then Ready once Pi settles.
    Check that the tray icon resumes pulsing if another session is still
@@ -52,12 +53,13 @@ Use Pi 1.8.x.
    longer toggles the panel. With another app registered for the same chord,
    check that Pi Pulse reports it unavailable and the tray still works.
 9. With one `1189:8890` USB keypad connected and `MINI KeyBoard` closed, enable **Keypad status lights** in the tray.
-   Check that the lights are off with no Working sessions (including Ask only)
-   and go rainbow with a Working session, even if another session needs input.
-   Check that the lights go off when the last Working session stops working.
-   Unplug and reconnect during Working and check that rainbow returns. Disable
-   the setting and verify the lights go off and no longer follow session status.
-   Repeat after restart to confirm the setting persists.
+   Check for purple when an Ask is the only active session and when another
+   session is Working. Leave Ask open across heartbeats; the lights should not
+   blink again. Clear Ask and check for rainbow if a session is still Working,
+   then off once nobody is working or waiting for input. Unplug and reconnect
+   during Ask and check that purple returns. While purple, disable the setting
+   and verify the lights go off. Repeat after restart to confirm that the
+   setting persists.
 10. If available, run a reporter in the Hyper-V Windows guest and another in
     its WSL distro. With LAN HTTP enabled and no token configured, check
     that the private-IP `/health` returns 204 and both labels appear. With

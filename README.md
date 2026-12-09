@@ -8,13 +8,13 @@ original terminal; Pi Pulse cannot send answers or focus a terminal.
 
 ## Install on one Windows PC
 
-1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.6.0/PiPulse-win-x64.zip),
+1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.6.1/PiPulse-win-x64.zip),
    extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a
    separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose
    **Exit** to stop the receiver.
 2. With Pi 1.8.x, install one copy of the reporter. If switching from an older release or a local checkout, remove the
    old reporter with `pi remove <source>` (use the source shown by `pi list`). Then run
-   `pi install git:github.com/olsh/pi-pulse@v0.6.0`.
+   `pi install git:github.com/olsh/pi-pulse@v0.6.1`.
    For development, use `pi install .` from a checkout instead.
 3. Create `~/.pi/agent/extensions/pi-pulse.json` (under your custom Pi agent directory if you use one):
 
@@ -39,8 +39,8 @@ notification if the receiver cannot be reached when it is first announced.
 
 ### Tray icon status
 
-- **Amber `!`:** At least one session needs input. This takes priority over Working, even if notifications are
-  suppressed.
+- **Solid amber with a large dark `!`:** At least one session needs input. This takes priority over Working, even if
+  notifications are suppressed.
 - **Pulsing blue:** At least one session is working and none needs input. When Windows animation effects are off, the
   blue icon stays steady.
 - **Steady gray:** No session is working or waiting for input, including when none are connected.
@@ -61,12 +61,13 @@ Pulse uses the same shortcut whether it comes from the keypad or a regular keybo
 For a compatible `1189:8890` USB keypad, close `MINI KeyBoard` and enable **Keypad status lights** in the tray menu.
 This setting is off by default and persists across restarts. Connect just one compatible keypad at a time.
 
-- **Rainbow (mode 2):** At least one session is Working, even if another session needs input.
-- **Off (mode 0):** No session is Working, including when all sessions are waiting for input or none are connected.
+- **Purple (mode 1):** At least one session needs input, even if another is Working. The keypad briefly blinks before
+  settling to purple.
+- **Rainbow (mode 2):** At least one session is Working and none needs input.
+- **Off (mode 0):** No session is working or waiting for input, including when none are connected.
 
-Pi Pulse changes the live mode only;
-no keypad settings or key bindings are saved. Turning off the feature or exiting Pi Pulse clears the lights if it can.
-Reconnect the keypad to restore its saved lighting.
+Pi Pulse changes the live mode only; no keypad settings or key bindings are saved. Turning off the feature or exiting
+Pi Pulse clears the lights if it can. Reconnect the keypad to restore its saved lighting.
 
 ### Configuration
 

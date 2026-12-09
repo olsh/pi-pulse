@@ -111,7 +111,7 @@ internal sealed class KeypadLights : IDisposable
             _nextProbe = 0;
             try
             {
-                if (_device != null && _applied == KeypadLedMode.Rainbow)
+                if (_device != null && _applied is KeypadLedMode.Purple or KeypadLedMode.Rainbow)
                     await _device.TrySetModeAsync(KeypadLedMode.Off)
                         .ConfigureAwait(false);
             }

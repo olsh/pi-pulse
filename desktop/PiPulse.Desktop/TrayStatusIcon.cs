@@ -96,32 +96,14 @@ internal sealed class TrayStatusIcon : IDisposable
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var outline = new GraphicsPath();
         outline.AddRoundedRectangle(new RectangleF(2, 2, 28, 28), new SizeF(6, 6));
-        using var fill = new SolidBrush(Background);
-        using var border = new Pen(Color.FromArgb(88, 109, 137), 1.5f);
+        var attention = status == TrayStatus.Attention;
+        using var fill = new SolidBrush(attention ? accent : Background);
+        using var border = new Pen(attention ? Color.FromArgb(133, 77, 20) : Color.FromArgb(88, 109, 137), 1.5f);
         graphics.FillPath(fill, outline);
         graphics.DrawPath(border, outline);
 
-        using var glyph = new Pen(accent, status == TrayStatus.Attention ? 3.5f : 2.8f);
-        glyph.StartCap = LineCap.Round;
-        glyph.EndCap = LineCap.Round;
-        glyph.LineJoin = LineJoin.Round;
-        if (status == TrayStatus.Attention)
-        {
-            graphics.DrawLine(glyph, 16, 8.5f, 16, 17.5f);
-            using var dot = new SolidBrush(accent);
-            graphics.FillEllipse(dot, 14.1f, 21.5f, 3.8f, 3.8f);
-        }
-        else
-        {
-            var amplitude = status == TrayStatus.Idle ? 5 : 5 + 4 * strength;
-            graphics.DrawLines(
-                glyph,
-                [
-                    new PointF(5.5f, 16), new PointF(10, 16), new PointF(13, 16 - amplitude),
-                    new PointF(17, 16 + amplitude), new PointF(21, 16 - amplitude * 0.45f),
-                    new PointF(22.7f, 16), new PointF(26.5f, 16),
-                ]);
-        }
+        if (attention) DrawAttentionGlyph(graphics);
+        else DrawWaveform(graphics, accent, 5 + 4 * strength);
 
         var handle = bitmap.GetHicon();
         try
@@ -133,6 +115,29 @@ internal sealed class TrayStatusIcon : IDisposable
         {
             DestroyIcon(handle);
         }
+    }
+
+    private static void DrawAttentionGlyph(Graphics graphics)
+    {
+        // Keep the stem, gap, and dot distinguishable when downscaled to 16 px.
+        using var glyph = new SolidBrush(Background);
+        graphics.FillRectangle(glyph, 13, 6, 6, 12);
+        graphics.FillEllipse(glyph, 13, 21, 6, 6);
+    }
+
+    private static void DrawWaveform(Graphics graphics, Color accent, float amplitude)
+    {
+        using var glyph = new Pen(accent, 2.8f);
+        glyph.StartCap = LineCap.Round;
+        glyph.EndCap = LineCap.Round;
+        glyph.LineJoin = LineJoin.Round;
+        graphics.DrawLines(
+            glyph,
+            [
+                new PointF(5.5f, 16), new PointF(10, 16), new PointF(13, 16 - amplitude),
+                new PointF(17, 16 + amplitude), new PointF(21, 16 - amplitude * 0.45f),
+                new PointF(22.7f, 16), new PointF(26.5f, 16),
+            ]);
     }
 
     [DllImport("user32.dll", ExactSpelling = true)]
