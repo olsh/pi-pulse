@@ -13,7 +13,7 @@ internal sealed class KeypadLights : IDisposable
 
     private volatile bool _enabled;
 
-    private volatile KeypadLedMode _mode = KeypadLedMode.Rainbow;
+    private volatile KeypadLedMode _mode = KeypadLedMode.Off;
 
     public void SetEnabled(bool enabled)
     {
@@ -39,9 +39,7 @@ internal sealed class KeypadLights : IDisposable
 
     private async Task RunAsync()
     {
-        KeypadHid? device = null;
-        KeypadLedMode? applied = null;
-        long nextProbe = 0;
+        var connection = new Connection();
         var stop = _stop.Token;
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
         try
@@ -51,41 +49,16 @@ internal sealed class KeypadLights : IDisposable
             {
                 if (!_enabled)
                 {
-                    await ReleaseAsync(device, applied)
+                    await connection.ReleaseAsync()
                         .ConfigureAwait(false);
-                    device = null;
-                    applied = null;
-                    nextProbe = 0;
                     continue;
                 }
 
-                var now = Environment.TickCount64;
-                if (now >= nextProbe)
-                {
-                    nextProbe = now + 1_000;
-                    var path = KeypadHid.FindSingleDevice();
-                    if (device != null && (!string.Equals(path, device.Path, StringComparison.OrdinalIgnoreCase) ||
-                                           !device.IsConnected()))
-                    {
-                        device.Dispose();
-                        device = null;
-                        applied = null;
-                    }
-
-                    if (device == null && path != null) device = KeypadHid.TryOpen(path);
-                }
-
+                connection.ProbeIfDue();
                 var mode = _mode;
-                if (device == null || mode == applied || !_enabled) continue;
-
-                if (await device.TrySetModeAsync(mode, stop)
-                        .ConfigureAwait(false)) applied = mode;
-                else if (!stop.IsCancellationRequested)
-                {
-                    device.Dispose();
-                    device = null;
-                    applied = null;
-                }
+                if (_enabled)
+                    await connection.ApplyAsync(mode, stop)
+                        .ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -93,19 +66,66 @@ internal sealed class KeypadLights : IDisposable
         }
         finally
         {
-            await ReleaseAsync(device, applied)
+            await connection.ReleaseAsync()
                 .ConfigureAwait(false);
         }
     }
 
-    private static async Task ReleaseAsync(KeypadHid? device, KeypadLedMode? applied)
+    // All device state belongs to the polling worker.
+    private sealed class Connection
     {
-        if (device == null) return;
-        using (device)
+        private KeypadHid? _device;
+
+        private KeypadLedMode? _applied;
+
+        private long _nextProbe;
+
+        public void ProbeIfDue()
         {
-            if (applied is KeypadLedMode.Purple or KeypadLedMode.Rainbow)
-                await device.TrySetModeAsync(KeypadLedMode.Dark)
-                    .ConfigureAwait(false);
+            var now = Environment.TickCount64;
+            if (now < _nextProbe) return;
+
+            _nextProbe = now + 1_000;
+            var path = KeypadHid.FindSingleDevice();
+            if (_device != null)
+            {
+                if (string.Equals(path, _device.Path, StringComparison.OrdinalIgnoreCase) && _device.IsConnected())
+                    return;
+
+                Disconnect();
+            }
+
+            if (path != null) _device = KeypadHid.TryOpen(path);
+        }
+
+        public async ValueTask ApplyAsync(KeypadLedMode mode, CancellationToken stop)
+        {
+            if (_device == null || mode == _applied) return;
+            if (await _device.TrySetModeAsync(mode, stop)
+                    .ConfigureAwait(false)) _applied = mode;
+            else if (!stop.IsCancellationRequested) Disconnect();
+        }
+
+        public async ValueTask ReleaseAsync()
+        {
+            _nextProbe = 0;
+            try
+            {
+                if (_device != null && _applied == KeypadLedMode.Rainbow)
+                    await _device.TrySetModeAsync(KeypadLedMode.Off)
+                        .ConfigureAwait(false);
+            }
+            finally
+            {
+                Disconnect();
+            }
+        }
+
+        private void Disconnect()
+        {
+            _device?.Dispose();
+            _device = null;
+            _applied = null;
         }
     }
 }

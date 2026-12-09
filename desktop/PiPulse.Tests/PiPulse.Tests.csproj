@@ -9,6 +9,7 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all"/>
         <ProjectReference Include="../PiPulse.Core/PiPulse.Core.csproj"/>
         <Compile Include="../PiPulse.Desktop/KeypadLedMode.cs" Link="KeypadLedMode.cs"/>
+        <Compile Include="../PiPulse.Desktop/TrayStatus.cs" Link="TrayStatus.cs"/>
         <Using Include="Xunit"/>
     </ItemGroup>
 </Project>

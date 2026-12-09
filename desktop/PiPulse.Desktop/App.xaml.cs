@@ -1,6 +1,4 @@
 using System;
-using System.Drawing;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -23,7 +21,7 @@ public partial class App
 
     private Forms.ContextMenuStrip? _menu;
 
-    private Icon? _icon;
+    private TrayStatusIcon? _trayStatusIcon;
 
     private DispatcherTimer? _timer;
 
@@ -57,10 +55,6 @@ public partial class App
 
     private void StartDesktop()
     {
-        using Stream stream = GetResourceStream(new Uri("Pulse.ico", UriKind.Relative))
-                                  ?.Stream
-                              ?? throw new InvalidOperationException("Missing tray icon resource.");
-        _icon = new Icon(stream, 32, 32);
         var panel = new MainWindow { Topmost = DesktopPreferences.LoadAlwaysOnTop() };
         _panel = panel;
         MainWindow = panel;
@@ -96,7 +90,9 @@ public partial class App
                 panel.AllowClose();
                 Shutdown();
             });
-        _tray = new Forms.NotifyIcon { Icon = _icon, Text = "Pi Pulse", ContextMenuStrip = _menu, Visible = true };
+        _tray = new Forms.NotifyIcon { ContextMenuStrip = _menu };
+        _trayStatusIcon = new TrayStatusIcon(_tray);
+        _tray.Visible = true;
         _tray.MouseClick += (_, args) =>
         {
             if (args.Button == Forms.MouseButtons.Left) ShowPanel();
@@ -167,6 +163,7 @@ public partial class App
         var (rows, notifications) = _store.Read(notificationLimit: now >= _nextNotificationAt ? 1 : 0);
         _panel!.SetRows(rows);
         _keypadLights?.SetRows(rows);
+        _trayStatusIcon?.SetStatus(TrayStatusPolicy.ForRows(rows));
         if (notifications.FirstOrDefault() is { } row)
         {
             // Reusing the tray icon immediately can replace an earlier balloon.
@@ -187,8 +184,8 @@ public partial class App
         _keypadLights?.Dispose();
         if (_tray != null) _tray.Visible = false;
         _tray?.Dispose();
+        _trayStatusIcon?.Dispose();
         _menu?.Dispose();
-        _icon?.Dispose();
         if (_receiver != null)
         {
             try

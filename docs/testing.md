@@ -12,18 +12,24 @@ Use Pi 1.8.x.
    appears under the new title and isn't repeated for an unnamed session.
 2. Keep one agent busy (e.g. ask it to run a harmless wait command). In the
    other, have the agent call `ask_user` with two simple choices. Verify the
-   Ask row sorts above Working. Leave Ask open for at least two heartbeats
-   and check that Windows is notified only once (allow notifications on the
-   test desktop).
+   Ask row sorts above Working and the tray icon switches from pulsing blue
+   to a steady amber `!`. Hover to check the **Input needed** tooltip. Leave
+   Ask open for at least two heartbeats and check that Windows is notified only
+   once (allow notifications on the test desktop).
 3. Answer or dismiss in the original Pi terminal. Ask should clear immediately
    to Working if the agent is still running, then Ready once Pi settles.
-   Repeat with the other exit path if possible.
+   Check that the tray icon resumes pulsing if another session is still
+   Working, then stays gray once all sessions are Ready. With a Working
+   session, turn off Windows **Animation effects** and confirm the icon stays
+   blue and steady; turn effects back on and confirm it pulses again.
+   Repeat with the other Ask exit path if possible.
 4. Leave a new Ask open. Exit Pi Pulse using the tray menu and reopen it.
    Wait for reports: the two rows should reappear and the old Ask must not
    notify again.
 5. Force-close the Pi process while it has an open Ask. After 25 seconds its
    row should say Disconnected, and after 90 seconds it should be gone. The
-   other session should stay connected.
+   other session should stay connected. Verify the tray icon no longer shows
+   Attention for the disconnected Ask.
 6. Check that the light panel has no title, pin checkbox, or receiver details.
    Drag it by the top strip and resize it from an edge. Click × to hide it,
    then reopen it via the tray. Sessions should keep updating while hidden.
@@ -46,13 +52,11 @@ Use Pi 1.8.x.
    longer toggles the panel. With another app registered for the same chord,
    check that Pi Pulse reports it unavailable and the tray still works.
 9. With one `1189:8890` USB keypad connected and `MINI KeyBoard` closed, enable **Keypad status lights** in the tray.
-   Check for rainbow with no sessions
-   or only Ready sessions, dark with a Working session, and purple with an
-   Ask even while another session is Working. Leave Ask open across multiple
-   heartbeats; the lights should not blink again on each heartbeat. Clear Ask
-   and verify the lights fall back to Working or Ready as appropriate.
-   Unplug and reconnect during Ask and check that purple returns. Disable the
-   setting and verify the light goes dark and no longer follows session status.
+   Check that the lights are off with no Working sessions (including Ask only)
+   and go rainbow with a Working session, even if another session needs input.
+   Check that the lights go off when the last Working session stops working.
+   Unplug and reconnect during Working and check that rainbow returns. Disable
+   the setting and verify the lights go off and no longer follow session status.
    Repeat after restart to confirm the setting persists.
 10. If available, run a reporter in the Hyper-V Windows guest and another in
     its WSL distro. With LAN HTTP enabled and no token configured, check

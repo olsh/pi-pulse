@@ -6,25 +6,19 @@ namespace PiPulse.Tests;
 public sealed class KeypadLedPolicyTests
 {
     [Fact]
-    public void AskWinsOverWorkingInEitherOrder()
+    public void AnyWorkingSessionUsesRainbowEvenWhenAnotherSessionAsks()
     {
-        Assert.Equal(KeypadLedMode.Purple, ModeFor(Status.Working, Status.Ask));
-        Assert.Equal(KeypadLedMode.Purple, ModeFor(Status.Ask, Status.Working));
-        Assert.Equal(KeypadLedMode.Purple, ModeFor(Status.Ask));
+        Assert.Equal(KeypadLedMode.Rainbow, ModeFor(Status.Working, Status.Ask));
+        Assert.Equal(KeypadLedMode.Rainbow, ModeFor(Status.Ask, Status.Working));
+        Assert.Equal(KeypadLedMode.Rainbow, ModeFor(Status.Ready, Status.Working, Status.Disconnected));
     }
 
     [Fact]
-    public void WorkingWithoutAskIsDark()
+    public void NoWorkingSessionTurnsLightsOff()
     {
-        Assert.Equal(KeypadLedMode.Dark, ModeFor(Status.Ready, Status.Working, Status.Disconnected));
-    }
-
-    [Fact]
-    public void ReadyDisconnectedOrNoSessionsAreRainbow()
-    {
-        Assert.Equal(KeypadLedMode.Rainbow, ModeFor(Status.Ready, Status.Disconnected));
-        Assert.Equal(KeypadLedMode.Rainbow, ModeFor(Status.Disconnected));
-        Assert.Equal(KeypadLedMode.Rainbow, ModeFor());
+        Assert.Equal(KeypadLedMode.Off, ModeFor(Status.Ask));
+        Assert.Equal(KeypadLedMode.Off, ModeFor(Status.Ready, Status.Disconnected));
+        Assert.Equal(KeypadLedMode.Off, ModeFor());
     }
 
     private static KeypadLedMode ModeFor(params Status[] statuses) => KeypadLedPolicy.ForRows(
