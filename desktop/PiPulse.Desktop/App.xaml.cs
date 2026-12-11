@@ -31,6 +31,8 @@ public partial class App
 
     private long _nextNotificationAt;
 
+    private bool _showPanelOnAsk;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -67,6 +69,17 @@ public partial class App
             DesktopPreferences.SaveAlwaysOnTop(panel.Topmost);
         };
         _menu.Items.Add(alwaysOnTop);
+        var showOnAsk = new Forms.ToolStripMenuItem("Show panel when input is needed")
+        {
+            CheckOnClick = true,
+            Checked = _showPanelOnAsk = DesktopPreferences.LoadShowPanelOnAsk(),
+        };
+        showOnAsk.CheckedChanged += (_, _) =>
+        {
+            _showPanelOnAsk = showOnAsk.Checked;
+            DesktopPreferences.SaveShowPanelOnAsk(_showPanelOnAsk);
+        };
+        _menu.Items.Add(showOnAsk);
         var hotkeyItem = new Forms.ToolStripMenuItem($"Toggle panel with {PanelHotkey.Shortcut}");
         _menu.Items.Add(hotkeyItem);
         var keypadLights = _keypadLights = new KeypadLights();
@@ -102,10 +115,10 @@ public partial class App
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _timer.Tick += (_, _) => Refresh();
+        ShowPanel();
         Refresh();
         keypadLights.SetEnabled(keypadItem.Checked);
         _timer.Start();
-        ShowPanel();
         StartPanelHotkey(panel, hotkeyItem);
     }
 
@@ -160,10 +173,11 @@ public partial class App
     private void Refresh()
     {
         var now = Environment.TickCount64;
-        var (rows, notifications) = _store.Read(notificationLimit: now >= _nextNotificationAt ? 1 : 0);
+        var (rows, notifications, hasNewAsk) = _store.Read(notificationLimit: now >= _nextNotificationAt ? 1 : 0);
         _panel!.SetRows(rows);
         _keypadLights?.SetRows(rows);
         _trayStatusIcon?.SetStatus(TrayStatusPolicy.ForRows(rows));
+        if (_showPanelOnAsk && hasNewAsk) _panel.RevealWithoutActivation();
         if (notifications.FirstOrDefault() is { } row)
         {
             // Reusing the tray icon immediately can replace an earlier balloon.

@@ -14,6 +14,8 @@ internal static class DesktopPreferences
 
     private const string AlwaysOnTop = "AlwaysOnTop";
 
+    private const string ShowPanelOnAsk = "ShowPanelOnAsk";
+
     private const string PanelBounds = "PanelBounds";
 
     private const string PanelHotkey = "PanelHotkey";
@@ -23,6 +25,10 @@ internal static class DesktopPreferences
     public static bool LoadAlwaysOnTop() => LoadFlag(AlwaysOnTop, defaultValue: true);
 
     public static void SaveAlwaysOnTop(bool enabled) => SaveFlag(AlwaysOnTop, enabled);
+
+    public static bool LoadShowPanelOnAsk() => LoadFlag(ShowPanelOnAsk, defaultValue: true);
+
+    public static void SaveShowPanelOnAsk(bool enabled) => SaveFlag(ShowPanelOnAsk, enabled);
 
     public static bool LoadPanelHotkey() => LoadFlag(PanelHotkey, defaultValue: false);
 

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using PiPulse.Core;
@@ -12,6 +14,11 @@ namespace PiPulse.Desktop;
 
 public partial class MainWindow
 {
+    private const int SwShowNoActivate = 4;
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoActivate = 0x0010;
+
     private readonly DispatcherTimer _saveBoundsTimer;
 
     private Rect _lastSavedBounds = Rect.Empty;
@@ -97,6 +104,37 @@ public partial class MainWindow
         Summary.Text = $"{live} online · {asking} waiting";
     }
 
+    public void RevealWithoutActivation()
+    {
+        var restore = WindowState == WindowState.Minimized;
+        if (!IsVisible)
+        {
+            // WPF cannot show a hidden maximized window without activating it.
+            if (WindowState == WindowState.Maximized)
+            {
+                WindowState = WindowState.Normal;
+                restore = true;
+            }
+            var showActivated = ShowActivated;
+            ShowActivated = false;
+            try
+            {
+                Show();
+            }
+            finally
+            {
+                ShowActivated = showActivated;
+            }
+        }
+
+        var handle = new WindowInteropHelper(this).Handle;
+        // WPF can activate when restoring a window that was maximized before minimizing.
+        if (restore) ShowWindow(handle, SwShowNoActivate);
+
+        // Raise the panel within its current z-order band without changing Always on top.
+        SetWindowPos(handle, IntPtr.Zero, 0, 0, 0, 0, SwpNoSize | SwpNoMove | SwpNoActivate);
+    }
+
     public void AllowClose() => _allowClose = true;
 
     protected override void OnClosing(CancelEventArgs e)
@@ -134,4 +172,12 @@ public partial class MainWindow
         DesktopPreferences.SavePanelBounds(bounds);
         _lastSavedBounds = bounds;
     }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 }

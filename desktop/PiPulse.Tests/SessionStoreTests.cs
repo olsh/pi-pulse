@@ -22,7 +22,8 @@ public class SessionStoreTests
         var b = Ready(Guid.NewGuid()) with { State = "ask", AskId = 1, Announce = true };
         store.Accept(a);
         store.Accept(b);
-        var (rows, notifications) = store.Read();
+        var (rows, notifications, hasNewAsk) = store.Read();
+        Assert.True(hasNewAsk);
         Assert.Equal(new[] { b.InstanceId, a.InstanceId }, rows.Select(row => row.InstanceId));
         Assert.Equal(Status.Ask, Assert.Single(notifications).Status);
     }
@@ -59,7 +60,8 @@ public class SessionStoreTests
         store.Accept(ask);
         clock.Advance(SessionStore.DisconnectAfter);
         store.Accept(ask with { Sequence = 1 });
-        var (rows, notifications) = store.Read();
+        var (rows, notifications, hasNewAsk) = store.Read();
+        Assert.False(hasNewAsk);
         Assert.Equal(Status.Disconnected, Assert.Single(rows).Status);
         Assert.Empty(notifications);
     }
@@ -73,7 +75,8 @@ public class SessionStoreTests
         store.Accept(ask);
         store.Accept(ready with { Title = "Updated", State = "working", Sequence = 2 });
         store.Accept(ask);
-        var (rows, notifications) = store.Read();
+        var (rows, notifications, hasNewAsk) = store.Read();
+        Assert.False(hasNewAsk);
         Assert.Equal("Updated", Assert.Single(rows).Title);
         Assert.Equal(Status.Working, Assert.Single(rows).Status);
         Assert.Empty(notifications);
@@ -104,11 +107,38 @@ public class SessionStoreTests
     }
 
     [Fact]
+    public void SurfacesNewAsksImmediatelyWithoutConsumingOrReplayingTrayAlerts()
+    {
+        var store = new SessionStore();
+        var first = Ready(Guid.NewGuid()) with { State = "ask", AskId = 1, Announce = true };
+        var second = first with { InstanceId = Guid.NewGuid() };
+        store.Accept(first);
+        Assert.True(store.Read(notificationLimit: 0).HasNewAsk);
+        store.Accept(first with { Sequence = 2 });
+        Assert.False(store.Read(notificationLimit: 0).HasNewAsk);
+
+        store.Accept(second);
+        store.Accept(second with { Sequence = 2, Announce = false });
+        var paused = store.Read(notificationLimit: 0);
+        Assert.True(paused.HasNewAsk);
+        Assert.Empty(paused.Notifications);
+
+        var resumed = store.Read();
+        Assert.False(resumed.HasNewAsk);
+        Assert.Equal(2, resumed.Notifications.Length);
+
+        store.Accept(first with { Sequence = 3, AskId = 2 });
+        Assert.True(store.Read(notificationLimit: 0).HasNewAsk);
+    }
+
+    [Fact]
     public void FreshReceiverRendersAHeartbeatWithoutNotifying()
     {
         var fresh = new SessionStore();
         fresh.Accept(Ready(Guid.NewGuid()) with { State = "ask", AskId = 1, Sequence = 9 });
-        Assert.Equal(Status.Ask, Assert.Single(fresh.Read().Rows).Status);
-        Assert.Empty(fresh.Read().Notifications);
+        var (rows, notifications, hasNewAsk) = fresh.Read();
+        Assert.Equal(Status.Ask, Assert.Single(rows).Status);
+        Assert.Empty(notifications);
+        Assert.False(hasNewAsk);
     }
 }

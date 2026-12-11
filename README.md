@@ -8,13 +8,13 @@ original terminal; Pi Pulse cannot send answers or focus a terminal.
 
 ## Install on one Windows PC
 
-1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.6.1/PiPulse-win-x64.zip),
+1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.7.0/PiPulse-win-x64.zip),
    extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a
    separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose
    **Exit** to stop the receiver.
 2. With Pi 1.8.x, install one copy of the reporter. If switching from an older release or a local checkout, remove the
    old reporter with `pi remove <source>` (use the source shown by `pi list`). Then run
-   `pi install git:github.com/olsh/pi-pulse@v0.6.1`.
+   `pi install git:github.com/olsh/pi-pulse@v0.7.0`.
    For development, use `pi install .` from a checkout instead.
 3. Create `~/.pi/agent/extensions/pi-pulse.json` (under your custom Pi agent directory if you use one):
 
@@ -33,9 +33,13 @@ Pi Pulse uses Pi's existing session name (including names from `pi-convo-title` 
 The session's working directory name appears below the title, without its parent path. An unnamed session shows the
 directory name just once. The subtitle requires desktop and reporter v0.4.0 or later. After updating the reporter,
 run `/reload` in open Pi sessions, including those in a guest or WSL. A prompt from `pi-ask` or another blocking Pi
-extension dialog temporarily overrides Ready or Working. Pi Pulse submits one Windows notification per Ask; Windows
-notification settings and Do Not Disturb can suppress it. Reports are best effort, so an Ask may be shown without a
-notification if the receiver cannot be reached when it is first announced.
+extension dialog temporarily overrides Ready or Working. When a new Ask is announced, Pi Pulse shows the panel without
+stealing keyboard focus. You can turn this off in the tray menu under **Show panel when input is needed**; Pi Pulse
+remembers your choice. If you hide the panel, the same Ask won't reopen it.
+
+Pi Pulse also submits one Windows notification per Ask; Windows notification settings and Do Not Disturb can suppress
+it. Reports are best effort, so an Ask may appear in the session list without an alert if the receiver cannot be reached
+when it is first announced.
 
 ### Tray icon status
 

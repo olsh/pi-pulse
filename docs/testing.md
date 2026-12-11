@@ -60,7 +60,16 @@ Use Pi 1.8.x.
    during Ask and check that purple returns. While purple, disable the setting
    and verify the lights go off. Repeat after restart to confirm that the
    setting persists.
-10. If available, run a reporter in the Hyper-V Windows guest and another in
+10. Check that **Show panel when input is needed** is on by default. Hide the
+    panel, leave another app focused, and trigger a new Ask. The panel should
+    reopen without taking keyboard focus. Hide it again and verify it stays
+    hidden across heartbeats for the same Ask. Trigger a second Ask from
+    another session while the first is still waiting; the panel should reopen
+    even if the tray notification is delayed. Repeat with a minimized panel.
+    Turn the option off and confirm a new Ask still notifies and changes the
+    tray icon but leaves the panel hidden. Restart and check that the option
+    remains off. Re-enable it and confirm a subsequent new Ask opens the panel.
+11. If available, run a reporter in the Hyper-V Windows guest and another in
     its WSL distro. With LAN HTTP enabled and no token configured, check
     that the private-IP `/health` returns 204 and both labels appear. With
     guest HTTPS instead, check health using trusted TLS and verify the labels

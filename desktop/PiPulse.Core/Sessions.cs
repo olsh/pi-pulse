@@ -55,7 +55,9 @@ public sealed class SessionStore(TimeProvider? time = null)
 
     private readonly Dictionary<Guid, Entry> _entries = new();
 
-    private sealed record Entry(Snapshot Snapshot, string? Directory, long Seen, long LastAnnouncement, bool Pending);
+    private sealed record Entry(
+        Snapshot Snapshot, string? Directory, long Seen, long LastAnnouncement,
+        bool PendingNotification, bool PendingAttention);
 
     // Returns false only when a previously unseen instance cannot be admitted.
     // Duplicate/old deliveries do not refresh liveness or replace newer state.
@@ -70,19 +72,21 @@ public sealed class SessionStore(TimeProvider? time = null)
             if (previous == null && _entries.Count >= Capacity) return false;
 
             var last = previous?.LastAnnouncement ?? 0;
-            var pending = previous?.Pending == true && previous.Snapshot.AskId == snapshot.AskId;
+            var sameAsk = previous?.Snapshot.AskId == snapshot.AskId ? previous : null;
+            var pendingNotification = sameAsk?.PendingNotification == true;
+            var pendingAttention = sameAsk?.PendingAttention == true;
             if (snapshot is { Announce: true, AskId: { } askId } && askId > last)
             {
-                pending = true;
+                pendingNotification = pendingAttention = true;
                 last = askId;
             }
 
-            _entries[snapshot.InstanceId] = new(snapshot, directory, now, last, pending);
+            _entries[snapshot.InstanceId] = new(snapshot, directory, now, last, pendingNotification, pendingAttention);
             return true;
         }
     }
 
-    public (SessionRow[] Rows, SessionRow[] Notifications) Read(int notificationLimit = int.MaxValue)
+    public (SessionRow[] Rows, SessionRow[] Notifications, bool HasNewAsk) Read(int notificationLimit = int.MaxValue)
     {
         lock (_gate)
         {
@@ -90,6 +94,7 @@ public sealed class SessionStore(TimeProvider? time = null)
             Prune(now);
             var rows = new List<SessionRow>();
             var notifications = new List<SessionRow>();
+            var hasNewAsk = false;
             foreach (var (id, entry) in _entries)
             {
                 var age = _time.GetElapsedTime(entry.Seen, now);
@@ -101,9 +106,16 @@ public sealed class SessionStore(TimeProvider? time = null)
                         "working" => Status.Working,
                         _ => Status.Ready,
                     };
-                var notify = entry.Pending && status == Status.Ask && notifications.Count < notificationLimit;
-                if (entry.Pending && (status != Status.Ask || notify))
-                    _entries[id] = entry with { Pending = false };
+                var asking = status == Status.Ask;
+                var notify = entry.PendingNotification && asking && notifications.Count < notificationLimit;
+                // The panel consumes new Ask signals immediately, independent of the tray's balloon queue.
+                hasNewAsk |= entry.PendingAttention && asking;
+                if (entry.PendingAttention || (entry.PendingNotification && (!asking || notify)))
+                    _entries[id] = entry with
+                    {
+                        PendingAttention = false,
+                        PendingNotification = entry.PendingNotification && asking && !notify,
+                    };
 
                 if (age >= ExpireAfter) continue;
                 var row = new SessionRow(id, entry.Snapshot.Title, entry.Snapshot.Environment, status, entry.Directory);
@@ -115,7 +127,7 @@ public sealed class SessionStore(TimeProvider? time = null)
                 .ThenBy(row => row.Environment, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(row => row.Title, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(row => row.InstanceId)
-                .ToArray(), notifications.ToArray());
+                .ToArray(), notifications.ToArray(), hasNewAsk);
         }
     }
 
