@@ -8,13 +8,13 @@ original terminal; Pi Pulse cannot send answers or focus a terminal.
 
 ## Install on one Windows PC
 
-1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.7.0/PiPulse-win-x64.zip),
+1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.8.0/PiPulse-win-x64.zip),
    extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a
    separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose
    **Exit** to stop the receiver.
 2. With Pi 1.8.x, install one copy of the reporter. If switching from an older release or a local checkout, remove the
    old reporter with `pi remove <source>` (use the source shown by `pi list`). Then run
-   `pi install git:github.com/olsh/pi-pulse@v0.7.0`.
+   `pi install git:github.com/olsh/pi-pulse@v0.8.0`.
    For development, use `pi install .` from a checkout instead.
 3. Create `~/.pi/agent/extensions/pi-pulse.json` (under your custom Pi agent directory if you use one):
 
@@ -26,10 +26,17 @@ original terminal; Pi Pulse cannot send answers or focus a terminal.
    ```
 
 4. Start Pi or run `/reload` in an open Pi session. **Always on top** is enabled by default. To change it,
-   right-click the tray icon and select **Always on top**. Pi Pulse remembers your choice and the panel's size and
-   position after a restart.
+   right-click the tray icon and select **Always on top**. Pi Pulse remembers your tray settings, panel position, and
+   manual panel size after a restart.
 
-Pi Pulse uses Pi's existing session name (including names from `pi-convo-title` and `/name`) and wraps long names.
+**Auto-fit panel** is on by default. Pi Pulse widens for one-line titles and grows or shrinks to fit the session list.
+If the list exceeds the monitor's usable height, it scrolls; titles too wide for the monitor are shortened with an
+ellipsis (hover to read the full title). Turn off **Auto-fit panel** in the tray menu to resize by hand and wrap titles.
+
+A **Ready** badge shows how long Pi Pulse has seen the session idle, for example **Ready · 3m**. The timer starts over
+when the session returns from Working, Ask, or a disconnect. Restarting the desktop app also resets the timer.
+
+Pi Pulse uses Pi's existing session name (including names from `pi-convo-title` and `/name`).
 The session's working directory name appears below the title, without its parent path. An unnamed session shows the
 directory name just once. The subtitle requires desktop and reporter v0.4.0 or later. After updating the reporter,
 run `/reload` in open Pi sessions, including those in a guest or WSL. A prompt from `pi-ask` or another blocking Pi

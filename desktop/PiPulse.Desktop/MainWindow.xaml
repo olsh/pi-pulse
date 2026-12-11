@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        xmlns:core="clr-namespace:PiPulse.Core;assembly=PiPulse.Core"
+        xmlns:local="clr-namespace:PiPulse.Desktop"
         Title="Pi Pulse" Icon="Pulse.ico" Width="430" Height="310" MinWidth="350" MinHeight="220"
         WindowStyle="None" WindowStartupLocation="CenterScreen"
         Background="#FAFAFC" Foreground="#232733" FontFamily="Segoe UI" UseLayoutRounding="True">
@@ -59,25 +59,27 @@
                                Foreground="{StaticResource Muted}" Text="No Pi sessions connected" />
                     <DockPanel x:Name="SessionTable" Visibility="Collapsed">
                         <Border DockPanel.Dock="Top" Padding="11,9" BorderBrush="{StaticResource Divider}"
-                                BorderThickness="0,0,0,1" HorizontalAlignment="Left"
-                                Width="{Binding ViewportWidth, ElementName=SessionList}">
+                                BorderThickness="0,0,0,1">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="{StaticResource EnvironmentColumnWidth}" />
                                     <ColumnDefinition Width="{StaticResource StatusColumnWidth}" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Style="{StaticResource ColumnLabel}" Text="SESSION" />
                                 <TextBlock Grid.Column="1" Style="{StaticResource ColumnLabel}" Text="ENVIRONMENT" />
                                 <TextBlock Grid.Column="2" HorizontalAlignment="Right"
                                            Style="{StaticResource ColumnLabel}" Text="STATUS" />
+                                <FrameworkElement Grid.Column="3" Width="{DynamicResource {x:Static SystemParameters.VerticalScrollBarWidthKey}}"
+                                                  Visibility="{Binding ComputedVerticalScrollBarVisibility, ElementName=SessionList}" />
                             </Grid>
                         </Border>
                         <ScrollViewer x:Name="SessionList" VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl x:Name="Sessions" AutomationProperties.Name="Pi sessions">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type core:SessionRow}">
+                                    <DataTemplate DataType="{x:Type local:SessionRowView}">
                                         <Border Padding="11,8" BorderBrush="{StaticResource Divider}"
                                                 BorderThickness="0,0,0,1">
                                             <Grid>
@@ -87,18 +89,31 @@
                                                     <ColumnDefinition Width="{StaticResource StatusColumnWidth}" />
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel VerticalAlignment="Center" Margin="0,0,7,0">
-                                                    <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}"
-                                                               FontWeight="SemiBold" TextWrapping="Wrap"
-                                                               TextTrimming="CharacterEllipsis" LineHeight="16"
-                                                               LineStackingStrategy="BlockLineHeight" MaxHeight="48" />
-                                                    <TextBlock Text="{Binding DirectorySubtitle}"
-                                                               ToolTip="{Binding DirectorySubtitle}"
+                                                    <TextBlock Text="{Binding Row.Title}" ToolTip="{Binding Row.Title}"
+                                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                               LineHeight="16" LineStackingStrategy="BlockLineHeight">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="TextWrapping" Value="NoWrap" />
+                                                                <Setter Property="MaxHeight" Value="16" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding SizeToContent, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                 Value="Manual">
+                                                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                                                        <Setter Property="MaxHeight" Value="48" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Row.DirectorySubtitle}"
+                                                               ToolTip="{Binding Row.DirectorySubtitle}"
                                                                Foreground="{StaticResource Muted}" FontSize="11"
                                                                TextTrimming="CharacterEllipsis" Margin="0,2,0,0">
                                                         <TextBlock.Style>
                                                             <Style TargetType="TextBlock">
                                                                 <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding DirectorySubtitle}"
+                                                                    <DataTrigger Binding="{Binding Row.DirectorySubtitle}"
                                                                             Value="{x:Null}">
                                                                         <Setter Property="Visibility" Value="Collapsed" />
                                                                     </DataTrigger>
@@ -107,8 +122,8 @@
                                                         </TextBlock.Style>
                                                     </TextBlock>
                                                 </StackPanel>
-                                                <TextBlock Grid.Column="1" Text="{Binding Environment}"
-                                                           ToolTip="{Binding Environment}"
+                                                <TextBlock Grid.Column="1" Text="{Binding Row.Environment}"
+                                                           ToolTip="{Binding Row.Environment}"
                                                            VerticalAlignment="Top"
                                                            Foreground="{StaticResource Muted}"
                                                            TextTrimming="CharacterEllipsis" Margin="0,4,4,0" />
@@ -119,17 +134,18 @@
                                                             <Setter Property="Background" Value="#EFF0F4" />
                                                             <Setter Property="TextElement.Foreground" Value="#555E6D" />
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Status}" Value="Ask">
+                                                                <DataTrigger Binding="{Binding Row.Status}" Value="Ask">
                                                                     <Setter Property="Background" Value="#FFF1D6" />
                                                                     <Setter Property="TextElement.Foreground"
                                                                             Value="#79500C" />
                                                                 </DataTrigger>
-                                                                <DataTrigger Binding="{Binding Status}" Value="Working">
+                                                                <DataTrigger Binding="{Binding Row.Status}" Value="Working">
                                                                     <Setter Property="Background" Value="#EAF2FF" />
                                                                     <Setter Property="TextElement.Foreground"
                                                                             Value="#225298" />
                                                                 </DataTrigger>
-                                                                <DataTrigger Binding="{Binding Status}" Value="Ready">
+                                                                <DataTrigger Binding="{Binding Row.Status}" Value="Ready">
+                                                                    <Setter Property="ToolTip" Value="Time since this session became Ready" />
                                                                     <Setter Property="Background" Value="#E4F6EC" />
                                                                     <Setter Property="TextElement.Foreground"
                                                                             Value="#246347" />
@@ -137,8 +153,8 @@
                                                             </Style.Triggers>
                                                         </Style>
                                                     </Border.Style>
-                                                    <TextBlock Text="{Binding Status}" FontSize="11"
-                                                               FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding StatusLabel}" FontSize="11"
+                                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                 </Border>
                                             </Grid>
                                         </Border>

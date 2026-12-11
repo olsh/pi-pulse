@@ -34,7 +34,8 @@ public sealed record SessionRow(
     string Title,
     string Environment,
     Status Status,
-    string? Directory = null)
+    string? Directory = null,
+    long? ReadySince = null)
 {
     public string? DirectorySubtitle => string.Equals(Directory, Title, StringComparison.Ordinal) ? null : Directory;
 }
@@ -56,7 +57,7 @@ public sealed class SessionStore(TimeProvider? time = null)
     private readonly Dictionary<Guid, Entry> _entries = new();
 
     private sealed record Entry(
-        Snapshot Snapshot, string? Directory, long Seen, long LastAnnouncement,
+        Snapshot Snapshot, string? Directory, long Seen, long? ReadySince, long LastAnnouncement,
         bool PendingNotification, bool PendingAttention);
 
     // Returns false only when a previously unseen instance cannot be admitted.
@@ -81,7 +82,12 @@ public sealed class SessionStore(TimeProvider? time = null)
                 last = askId;
             }
 
-            _entries[snapshot.InstanceId] = new(snapshot, directory, now, last, pendingNotification, pendingAttention);
+            // Heartbeats and renames keep the current Ready span. A gap long enough to disconnect starts a new span.
+            long? readySince = snapshot.State != "ready" ? null
+                : previous is { ReadySince: { } since } && _time.GetElapsedTime(previous.Seen, now) < DisconnectAfter
+                    ? since : now;
+            _entries[snapshot.InstanceId] = new(snapshot, directory, now, readySince, last,
+                pendingNotification, pendingAttention);
             return true;
         }
     }
@@ -118,7 +124,8 @@ public sealed class SessionStore(TimeProvider? time = null)
                     };
 
                 if (age >= ExpireAfter) continue;
-                var row = new SessionRow(id, entry.Snapshot.Title, entry.Snapshot.Environment, status, entry.Directory);
+                var row = new SessionRow(id, entry.Snapshot.Title, entry.Snapshot.Environment, status, entry.Directory,
+                    status == Status.Ready ? entry.ReadySince : null);
                 rows.Add(row);
                 if (notify) notifications.Add(row);
             }

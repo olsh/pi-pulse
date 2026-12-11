@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using PiPulse.Core;
 using Forms = System.Windows.Forms;
@@ -18,45 +19,86 @@ public partial class MainWindow
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
     private const uint SwpNoActivate = 0x0010;
+    private const int WmSettingChange = 0x001A;
+    private const int WmDisplayChange = 0x007E;
+    private const int WmEnterSizeMove = 0x0231;
+    private const int WmExitSizeMove = 0x0232;
 
     private readonly DispatcherTimer _saveBoundsTimer;
+    private readonly Thickness _manualResizeBorder;
+    private readonly double _manualMinHeight;
 
     private Rect _lastSavedBounds = Rect.Empty;
+    private Size _manualSize;
+    private bool _autoFit;
+    private bool _fitting;
+    private bool _moving;
+
+    private SessionRow[] _rows = [];
+    private SessionRowView[] _rowViews = [];
 
     private bool _allowClose;
 
     public MainWindow()
     {
         InitializeComponent();
+        _manualSize = new Size(Width, Height);
+        _manualMinHeight = MinHeight;
+        _manualResizeBorder = WindowChrome.GetWindowChrome(this).ResizeBorderThickness;
         _saveBoundsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _saveBoundsTimer.Tick += (_, _) => SaveBounds();
         LocationChanged += QueueBoundsSave;
         SizeChanged += QueueBoundsSave;
+        SizeChanged += (_, _) => QueueAutoFit();
+        StateChanged += (_, _) => QueueAutoFit();
+        IsVisibleChanged += (_, _) => QueueAutoFit();
+        DpiChanged += (_, _) => QueueAutoFit();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        if (DesktopPreferences.LoadPanelBounds() is not { } saved) return;
-
-        // WPF uses device-independent units; WinForms supplies the screen working areas in pixels.
-        var dpi = VisualTreeHelper.GetDpi(this);
-        var workAreas = Forms.Screen.AllScreens.Select(screen =>
+        if (PresentationSource.FromVisual(this) is HwndSource source) source.AddHook(OnWindowMessage);
+        if (DesktopPreferences.LoadPanelBounds() is { } saved)
         {
-            var pixels = screen.WorkingArea;
-            return new Rect(
-                pixels.X / dpi.DpiScaleX,
-                pixels.Y / dpi.DpiScaleY,
-                pixels.Width / dpi.DpiScaleX,
-                pixels.Height / dpi.DpiScaleY);
-        });
-        var restored = FitPanelBounds(saved, SystemParameters.WorkArea, workAreas, new Size(MinWidth, MinHeight));
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        Width = restored.Width;
-        Height = restored.Height;
-        Left = restored.Left;
-        Top = restored.Top;
-        _lastSavedBounds = saved;
+            var workAreas = Forms.Screen.AllScreens.Select(GetWorkArea).ToArray();
+            var manualMinimum = new Size(MinWidth, _manualMinHeight);
+            var manual = FitPanelBounds(saved, SystemParameters.WorkArea, workAreas, manualMinimum);
+            _manualSize = manual.Size;
+            var restored = _autoFit
+                ? FitPanelBounds(new Rect(saved.Location, new Size(MinWidth, 1)),
+                    SystemParameters.WorkArea, workAreas, new Size(MinWidth, 1))
+                : manual;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Width = _manualSize.Width;
+            Height = _manualSize.Height;
+            Left = restored.Left;
+            Top = restored.Top;
+            _lastSavedBounds = saved;
+        }
+        if (_autoFit) LimitToWorkArea(GetCurrentWorkArea());
+    }
+
+    private Rect GetCurrentWorkArea()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero) return SystemParameters.WorkArea;
+        if (_autoFit && IsVisible && WindowState == WindowState.Normal)
+        {
+            // Growing across a screen edge must not switch monitors. Follow the panel's anchor instead.
+            var anchor = PointToScreen(new Point());
+            return GetWorkArea(Forms.Screen.FromPoint(new System.Drawing.Point((int)anchor.X, (int)anchor.Y)));
+        }
+        return GetWorkArea(Forms.Screen.FromHandle(handle));
+    }
+
+    private Rect GetWorkArea(Forms.Screen screen)
+    {
+        // WPF window coordinates are in DIPs; WinForms supplies screen working areas in pixels.
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var pixels = screen.WorkingArea;
+        return new Rect(pixels.X / dpi.DpiScaleX, pixels.Y / dpi.DpiScaleY,
+            pixels.Width / dpi.DpiScaleX, pixels.Height / dpi.DpiScaleY);
     }
 
     private static Rect FitPanelBounds(Rect saved, Rect primary, IEnumerable<Rect> workAreas, Size minimum)
@@ -93,10 +135,95 @@ public partial class MainWindow
         return new Rect(left, top, width, height);
     }
 
+    public void SetAutoFit(bool enabled)
+    {
+        if (_autoFit == enabled) return;
+        _autoFit = enabled;
+        var chrome = WindowChrome.GetWindowChrome(this);
+        var area = GetCurrentWorkArea();
+        if (enabled)
+        {
+            var bounds = GetNormalBounds();
+            if (!bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0) _manualSize = bounds.Size;
+            if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal;
+            ResizeMode = ResizeMode.CanMinimize;
+            chrome.ResizeBorderThickness = new Thickness(0);
+            MinHeight = 0;
+            LimitToWorkArea(area);
+            SizeToContent = SizeToContent.WidthAndHeight;
+            QueueAutoFit();
+        }
+        else
+        {
+            SizeToContent = SizeToContent.Manual;
+            ResizeMode = ResizeMode.CanResize;
+            chrome.ResizeBorderThickness = _manualResizeBorder;
+            MaxWidth = MaxHeight = double.PositiveInfinity;
+            MinHeight = _manualMinHeight;
+            Width = Math.Clamp(_manualSize.Width, MinWidth, Math.Max(area.Width, MinWidth));
+            Height = Math.Clamp(_manualSize.Height, MinHeight, Math.Max(area.Height, MinHeight));
+            KeepOnScreen(area, Width, Height);
+        }
+        QueueBoundsSave(this, EventArgs.Empty);
+    }
+
+    private IntPtr OnWindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message == WmEnterSizeMove) _moving = true;
+        if (message == WmExitSizeMove) _moving = false;
+        if (message is WmExitSizeMove or WmDisplayChange or WmSettingChange) QueueAutoFit();
+        return IntPtr.Zero;
+    }
+
+    private void QueueAutoFit()
+    {
+        if (!CanFit() || _fitting) return;
+        _fitting = true;
+        Dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                if (!CanFit()) return;
+                var area = GetCurrentWorkArea();
+                LimitToWorkArea(area);
+                UpdateLayout();
+                KeepOnScreen(area, ActualWidth, ActualHeight);
+            }
+            finally
+            {
+                _fitting = false;
+            }
+        }, DispatcherPriority.Loaded);
+    }
+
+    private bool CanFit() => _autoFit && !_moving && IsVisible && WindowState == WindowState.Normal;
+
+    private void LimitToWorkArea(Rect area)
+    {
+        MaxWidth = Math.Max(MinWidth, area.Width);
+        MaxHeight = area.Height;
+    }
+
+    private void KeepOnScreen(Rect area, double width, double height)
+    {
+        Left = Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - width));
+        Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - height));
+    }
+
     public void SetRows(SessionRow[] rows)
     {
-        if ((Sessions.ItemsSource as SessionRow[] ?? []).SequenceEqual(rows)) return;
-        Sessions.ItemsSource = rows;
+        var changed = !_rows.SequenceEqual(rows);
+        if (changed)
+        {
+            _rows = rows;
+            _rowViews = rows.Select(row => new SessionRowView(row)).ToArray();
+        }
+        // Update elapsed labels without replacing the items or resetting their scroll position.
+        var now = TimeProvider.System.GetTimestamp();
+        foreach (var view in _rowViews) view.UpdateIdleLabel(now);
+        if (!changed) return;
+
+        Sessions.ItemsSource = _rowViews;
         EmptyState.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         SessionTable.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         var live = rows.Count(row => row.Status != Status.Disconnected);
@@ -164,14 +291,19 @@ public partial class MainWindow
     private void SaveBounds()
     {
         _saveBoundsTimer.Stop();
-        // A snapped window is Normal, but RestoreBounds can still hold its pre-snap placement.
-        var bounds = WindowState == WindowState.Normal
-            ? new Rect(Left, Top, ActualWidth, ActualHeight)
-            : RestoreBounds;
-        if (bounds.IsEmpty || bounds == _lastSavedBounds) return;
+        var bounds = GetNormalBounds();
+        if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0) return;
+        // Only the position is meaningful to persist in auto-fit mode.
+        if (_autoFit) bounds.Size = _manualSize;
+        if (bounds == _lastSavedBounds) return;
         DesktopPreferences.SavePanelBounds(bounds);
         _lastSavedBounds = bounds;
     }
+
+    // A snapped window is Normal, but RestoreBounds can still hold its pre-snap placement.
+    private Rect GetNormalBounds() => WindowState == WindowState.Normal
+        ? new Rect(Left, Top, ActualWidth, ActualHeight)
+        : RestoreBounds;
 
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

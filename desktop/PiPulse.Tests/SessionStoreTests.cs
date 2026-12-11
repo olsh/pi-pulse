@@ -15,6 +15,68 @@ public class SessionStoreTests
     private static Snapshot Ready(Guid id) => new(id, 1, "Project", "Host", "ready", null, false);
 
     [Fact]
+    public void ReadyTimeSurvivesHeartbeatsAndRenames()
+    {
+        var clock = new Clock();
+        var store = new SessionStore(clock);
+        var ready = Ready(Guid.NewGuid());
+        store.Accept(ready);
+        Assert.Equal(0L, Assert.Single(store.Read().Rows).ReadySince);
+
+        clock.Advance(TimeSpan.FromSeconds(20));
+        store.Accept(ready with { Sequence = 2, Title = "Renamed" });
+        clock.Advance(TimeSpan.FromSeconds(20));
+        var row = Assert.Single(store.Read().Rows);
+        Assert.Equal("Renamed", row.Title);
+        Assert.Equal(TimeSpan.FromSeconds(40), clock.GetElapsedTime(row.ReadySince!.Value));
+    }
+
+    [Theory]
+    [InlineData("working", null)]
+    [InlineData("ask", 1L)]
+    public void LeavingReadyClearsTheTimerEvenIfNoReadSeesTheTransition(string state, long? askId)
+    {
+        var clock = new Clock();
+        var store = new SessionStore(clock);
+        var ready = Ready(Guid.NewGuid());
+        var busy = ready with { Sequence = 2, State = state, AskId = askId };
+        store.Accept(ready);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        store.Accept(busy);
+        clock.Advance(TimeSpan.FromSeconds(5));
+        store.Accept(ready with { Sequence = 3 });
+        Assert.Equal(clock.GetTimestamp(), Assert.Single(store.Read().Rows).ReadySince);
+
+        // An old delivery must not alter the active timer; a new one clears it.
+        store.Accept(busy);
+        Assert.Equal(clock.GetTimestamp(), Assert.Single(store.Read().Rows).ReadySince);
+        store.Accept(busy with { Sequence = 4 });
+        Assert.Null(Assert.Single(store.Read().Rows).ReadySince);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReadyTimeRestartsAfterDisconnectWhetherOrNotThePanelSawIt(bool readWhileDisconnected)
+    {
+        var clock = new Clock();
+        var store = new SessionStore(clock);
+        var ready = Ready(Guid.NewGuid());
+        store.Accept(ready);
+        clock.Advance(SessionStore.DisconnectAfter);
+        store.Accept(ready); // A duplicate cannot restart the timer or refresh liveness.
+        if (readWhileDisconnected)
+        {
+            var row = Assert.Single(store.Read().Rows);
+            Assert.Equal(Status.Disconnected, row.Status);
+            Assert.Null(row.ReadySince);
+        }
+
+        store.Accept(ready with { Sequence = 2 });
+        Assert.Equal(clock.GetTimestamp(), Assert.Single(store.Read().Rows).ReadySince);
+    }
+
+    [Fact]
     public void SeparatesMatchingTitlesByInstanceAndSortsAskFirst()
     {
         var store = new SessionStore();

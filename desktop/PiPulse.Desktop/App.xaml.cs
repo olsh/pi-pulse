@@ -69,6 +69,18 @@ public partial class App
             DesktopPreferences.SaveAlwaysOnTop(panel.Topmost);
         };
         _menu.Items.Add(alwaysOnTop);
+        var autoFit = new Forms.ToolStripMenuItem("Auto-fit panel")
+        {
+            CheckOnClick = true,
+            Checked = DesktopPreferences.LoadAutoFitPanel(),
+        };
+        panel.SetAutoFit(autoFit.Checked);
+        autoFit.CheckedChanged += (_, _) =>
+        {
+            panel.SetAutoFit(autoFit.Checked);
+            DesktopPreferences.SaveAutoFitPanel(autoFit.Checked);
+        };
+        _menu.Items.Add(autoFit);
         var showOnAsk = new Forms.ToolStripMenuItem("Show panel when input is needed")
         {
             CheckOnClick = true,

@@ -6,7 +6,7 @@
         <UseWindowsForms>true</UseWindowsForms>
         <ApplicationIcon>Pulse.ico</ApplicationIcon>
         <AssemblyName>PiPulse</AssemblyName>
-        <Version>0.7.0</Version>
+        <Version>0.8.0</Version>
         <ImplicitUsings>disable</ImplicitUsings>
     </PropertyGroup>
     <ItemGroup>

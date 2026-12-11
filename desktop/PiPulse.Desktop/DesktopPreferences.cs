@@ -14,6 +14,8 @@ internal static class DesktopPreferences
 
     private const string AlwaysOnTop = "AlwaysOnTop";
 
+    private const string AutoFitPanel = "AutoFitPanel";
+
     private const string ShowPanelOnAsk = "ShowPanelOnAsk";
 
     private const string PanelBounds = "PanelBounds";
@@ -25,6 +27,10 @@ internal static class DesktopPreferences
     public static bool LoadAlwaysOnTop() => LoadFlag(AlwaysOnTop, defaultValue: true);
 
     public static void SaveAlwaysOnTop(bool enabled) => SaveFlag(AlwaysOnTop, enabled);
+
+    public static bool LoadAutoFitPanel() => LoadFlag(AutoFitPanel, defaultValue: true);
+
+    public static void SaveAutoFitPanel(bool enabled) => SaveFlag(AutoFitPanel, enabled);
 
     public static bool LoadShowPanelOnAsk() => LoadFlag(ShowPanelOnAsk, defaultValue: true);
 

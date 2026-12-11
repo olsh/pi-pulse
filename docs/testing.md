@@ -7,9 +7,11 @@ Use Pi 1.8.x.
 
 1. Start both sessions. Check that two rows appear with project folder names,
    even if both folders are the same. Give a session a long title with `/name`.
-   Confirm that the title wraps as you resize the panel and the row updates
-   without waiting for a heartbeat. Verify that the folder name (not its path)
-   appears under the new title and isn't repeated for an unnamed session.
+   With **Auto-fit panel** on (the default), confirm that the title stays on
+   one line and the panel widens without waiting for a heartbeat. Verify that
+   the folder name (not its path) appears under the title and isn't repeated
+   for an unnamed session. Check that the Ready timer counts up across
+   heartbeats and a rename.
 2. Keep one agent busy (e.g. ask it to run a harmless wait command). In the
    other, have the agent call `ask_user` with two simple choices. Verify the
    Ask row sorts above Working and the tray icon switches from pulsing blue
@@ -23,7 +25,8 @@ Use Pi 1.8.x.
    Working, then stays gray once all sessions are Ready. With a Working
    session, turn off Windows **Animation effects** and confirm the icon stays
    blue and steady; turn effects back on and confirm it pulses again.
-   Repeat with the other Ask exit path if possible.
+   Confirm that the idle timer disappears on Ask or Working and starts over
+   at Ready. Repeat with the other Ask exit path if possible.
 4. Leave a new Ask open. Exit Pi Pulse using the tray menu and reopen it.
    Wait for reports: the two rows should reappear and the old Ask must not
    notify again.
@@ -31,15 +34,21 @@ Use Pi 1.8.x.
    row should say Disconnected, and after 90 seconds it should be gone. The
    other session should stay connected. Verify the tray icon no longer shows
    Attention for the disconnected Ask.
-6. Check that the light panel has no title, pin checkbox, or receiver details.
-   Drag it by the top strip and resize it from an edge. Click × to hide it,
-   then reopen it via the tray. Sessions should keep updating while hidden.
-   Exit and restart Pi Pulse. The panel should reopen at its last size and
-   position. Repeat after snapping with Win+Left or Win+Right. If two
-   monitors are available, check a placement that spans both, then disconnect
-   one monitor and confirm the panel reopens on a visible screen.
-   If enough sessions are connected to scroll, check that the column headers
-   stay visible and aligned with the rows.
+6. With auto-fit on, add and remove sessions. Check that the panel grows and
+   shrinks without a scrollbar when all rows fit. Drag near the monitor's
+   bottom-right corner and grow the list again; the panel should stay visible.
+   With more rows than the screen can fit, check that the list scrolls and
+   the header stays visible and aligned. On a small monitor, a title that
+   cannot fit should ellipsize, not wrap. If available, drag between monitors
+   with different work areas and scaling.
+   Turn **Auto-fit panel** off in the tray and confirm you can resize from an
+   edge and titles wrap again. Toggle it on and off and confirm the manual
+   size is restored. Click × to hide the panel and reopen it via the tray;
+   sessions should keep updating while hidden. Exit and restart Pi Pulse.
+   The auto-fit setting and panel position should persist, as should the panel
+   size in manual mode. Repeat in manual mode after snapping with Win+Left or
+   Win+Right. If two monitors are available, check a placement that spans both,
+   then disconnect one monitor and confirm the panel reopens on a visible screen.
 7. Under a fresh Windows user, check that **Always on top** is checked in the
    tray menu and the panel stays above normal windows. Uncheck it and confirm
    other windows can cover the panel. Exit via the tray, restart, and confirm
