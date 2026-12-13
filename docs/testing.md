@@ -2,7 +2,7 @@
 
 Use disposable Pi sessions and generic display labels. Start Pi Pulse, install
 the reporter, and set the host receiver URL in `~/.pi/agent/extensions/pi-pulse.json`
-for both sessions. Install `pi-ask` for the session that will request input.
+for both sessions. Install `@eko24ive/pi-ask` 1.1.0 or newer for the session that will request input.
 Use Pi 1.8.x.
 
 1. Start both sessions. Check that two rows appear with project folder names,
@@ -12,8 +12,10 @@ Use Pi 1.8.x.
    the folder name (not its path) appears under the title and isn't repeated
    for an unnamed session. Check that the Ready timer counts up across
    heartbeats and a rename.
-2. Keep one agent busy (e.g. ask it to run a harmless wait command). In the
-   other, have the agent call `ask_user` with two simple choices. Verify the
+2. Hide the panel and open `/settings`, then `/ask-settings`, while Ready.
+   Neither should change the tray icon, reopen the panel, or notify. Keep one
+   agent busy (e.g. ask it to run a harmless wait command). In the other,
+   have the agent call `ask_user` with two simple choices. Verify the
    Ask row sorts above Working and the tray icon switches from pulsing blue
    to a solid amber tile with a large dark `!` that is readable at normal
    tray size. Hover to check the **Input needed** tooltip. Leave Ask open for

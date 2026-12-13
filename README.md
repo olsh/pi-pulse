@@ -39,10 +39,11 @@ when the session returns from Working, Ask, or a disconnect. Restarting the desk
 Pi Pulse uses Pi's existing session name (including names from `pi-convo-title` and `/name`).
 The session's working directory name appears below the title, without its parent path. An unnamed session shows the
 directory name just once. The subtitle requires desktop and reporter v0.4.0 or later. After updating the reporter,
-run `/reload` in open Pi sessions, including those in a guest or WSL. A prompt from `pi-ask` or another blocking Pi
-extension dialog temporarily overrides Ready or Working. When a new Ask is announced, Pi Pulse shows the panel without
-stealing keyboard focus. You can turn this off in the tray menu under **Show panel when input is needed**; Pi Pulse
-remembers your choice. If you hide the panel, the same Ask won't reopen it.
+run `/reload` in open Pi sessions, including those in a guest or WSL. **Ask** requires
+[`@eko24ive/pi-ask`](https://github.com/eko24ive/pi-ask) 1.1.0 or newer. Only an open question from pi-ask temporarily
+overrides Ready or Working. Settings and other extensions’ dialogs do not trigger Ask. When a new Ask is announced,
+Pi Pulse shows the panel without stealing keyboard focus. You can turn this off in the tray menu under
+**Show panel when input is needed**; Pi Pulse remembers your choice. If you hide the panel, the same Ask won't reopen it.
 
 Pi Pulse also submits one Windows notification per Ask; Windows notification settings and Do Not Disturb can suppress
 it. Reports are best effort, so an Ask may appear in the session list without an alert if the receiver cannot be reached

@@ -5,7 +5,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {setTimeout as wait} from "node:timers/promises";
 import {test, type TestContext} from "node:test";
-import type {ExtensionAPI} from "@earendil-works/pi-coding-agent";
+import {createEventBus, type ExtensionAPI} from "@earendil-works/pi-coding-agent";
 import extension from "./index.ts";
 import {displayText, readConfig, Reporter} from "./reporter.ts";
 
@@ -66,7 +66,7 @@ test("global extension configuration is opt-in and rejects unsafe URLs", (t) => 
     assert.equal(displayText("a😀", 2), "a");
 });
 
-test("Pi hooks report the title and directory basename, preserve Working across Ask, and survive reload", async (t) => {
+test("Pi hooks ignore generic dialogs, report real pi-ask flows, and survive reload", async (t) => {
     const bodies: Payload[] = [];
     const token = "x".repeat(32);
     const rawDirectory = process.platform === "win32" ? "pi-pulse % café" : "pi-pulse % café\\docs";
@@ -103,36 +103,61 @@ test("Pi hooks report the title and directory basename, preserve Working across 
     let title: string | undefined;
     type Callback = (...args: unknown[]) => unknown;
     const handlers = new Map<string, Callback>();
-    const fakePi = {on: (name: string, handler: Callback) => handlers.set(name, handler), getSessionName: () => title};
+    const events = createEventBus();
+    const fakePi = {on: (name: string, handler: Callback) => handlers.set(name, handler), getSessionName: () => title, events};
     const emit = (name: string, event: object = {}) =>
         assert.equal(handlers.get(name)?.(event, {cwd}), undefined, name);
+    const startAsk = (flowId: string, data: object = {}) =>
+        events.emit("@eko24ive/pi-ask:started", {version: 1, flowId, ...data});
+    const completeAsk = (flowId: string, data: object = {}) =>
+        events.emit("@eko24ive/pi-ask:completed", {version: 1, flowId, ...data});
     t.after(() => emit("session_shutdown"));
     extension(fakePi as unknown as ExtensionAPI);
     assert.equal(handlers.size, 0);
     configure({url, label: "First label"});
     extension(fakePi as unknown as ExtensionAPI);
 
-    emit("ui_prompt_start", {title: "earlier extension startup dialog"});
+    // The bus can deliver a resumed Ask before our session_start handler runs.
+    startAsk("resumed", {source: "ask:resume"});
+    emit("session_start");
     await until(() => bodies.at(-1)?.announce === true);
     assert.equal(bodies[0].state, "ask");
     assert.equal(bodies[0].title, directory);
     assert.equal(bodies[0].environment, "First label");
     assert.equal(Object.hasOwn(bodies[0], "directory"), false); // legacy JSON payload
-    emit("session_start");
-    await wait(25);
-    assert.ok(bodies.every(body => body.state === "ask"));
-    emit("ui_prompt_end");
+    completeAsk("resumed", {result: {cancelled: true}});
     await until(() => bodies.at(-1)?.state === "ready");
+    const afterResume = bodies.length;
+    emit("ui_prompt_start", {kind: "custom"}); // e.g. /ask-settings
+    await wait(25);
+    emit("ui_prompt_end", {kind: "custom"});
+    assert.ok(bodies.slice(afterResume).every(body => body.state === "ready" && !body.announce));
+
     emit("agent_start");
     await until(() => bodies.at(-1)?.state === "working");
     assert.equal(handlers.has("agent_end"), false);
+    const whileWorking = bodies.length;
+    emit("ui_prompt_start", {kind: "select", title: "Settings"});
+    startAsk("unsupported", {version: 2});
+    await wait(25);
+    emit("ui_prompt_end", {kind: "select"});
+    assert.ok(bodies.slice(whileWorking).every(body => body.state === "working" && !body.announce));
 
-    emit("ui_prompt_start", {title: "private question text"});
+    startAsk("real-ask", {source: "tool", questions: [{prompt: "private question text"}]});
     await until(() => bodies.at(-1)?.announce === true);
+    const askId = bodies.at(-1)?.askId;
+    startAsk("real-ask"); // duplicate lifecycle event
+    startAsk("overlapping");
+    completeAsk("unrelated");
+    emit("ui_prompt_end", {kind: "custom"});
+    completeAsk("real-ask");
+    const whileAsking = bodies.length;
+    await wait(25);
+    assert.ok(bodies.slice(whileAsking).every(body => body.state === "ask" && body.askId === askId && !body.announce));
     assert.equal(bodies.at(-1)?.state, "ask");
     assert.equal(bodies.filter(body => body.announce).length, 2);
     assert.equal(JSON.stringify(bodies).includes("private question text"), false);
-    emit("ui_prompt_end", {answer: "private answer text"});
+    completeAsk("overlapping", {result: {answer: "private answer text"}});
     await until(() => bodies.at(-1)?.state === "working");
     emit("agent_settled");
     await until(() => bodies.at(-1)?.state === "ready");
@@ -152,9 +177,10 @@ test("Pi hooks report the title and directory basename, preserve Working across 
     assert.equal(bodies.at(-1)?.environment, "Reloaded label");
     assert.ok(bodies.every((body, index) => index === 0 || Number(body.sequence) > Number(bodies[index - 1].sequence)));
 
-    emit("ui_prompt_start");
+    startAsk("replayed", {source: "ask:replay"});
     await until(() => bodies.at(-1)?.announce === true);
-    emit("ui_prompt_end");
+    assert.ok(Number(bodies.at(-1)?.askId) > Number(askId));
+    completeAsk("replayed");
     await until(() => bodies.at(-1)?.state === "ready");
     assert.equal(bodies.filter(body => body.announce).length, 3);
 
