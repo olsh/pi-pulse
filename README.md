@@ -215,8 +215,9 @@ the labeled row appears to verify authenticated reporting.
 - **Health works but nothing appears.** `/health` does not check auth. If using a shared token, confirm the identical
   token is present in both process environments. For token-free LAN HTTP, leave it unset. HTTPS configuration does not
   make the local URL an HTTPS endpoint.
-- **No Ask notification.** Check Windows notifications and Do Not Disturb. Pi Pulse only reports Pi UI prompt events; it
-  cannot detect a program directly reading stdin or an arbitrary prompt printed by a shell tool.
+- **No Ask notification.** If the row never shows **Ask**, make sure `@eko24ive/pi-ask` 1.1.0 or newer is installed in
+  the same Pi session and test with `ask_user`. Settings dialogs and shell prompts do not count. If the row shows
+  **Ask** but no notification appears, check Windows notifications and Do Not Disturb.
 
 ## Development
 

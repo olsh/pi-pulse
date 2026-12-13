@@ -117,16 +117,23 @@ test("Pi hooks ignore generic dialogs, report real pi-ask flows, and survive rel
     configure({url, label: "First label"});
     extension(fakePi as unknown as ExtensionAPI);
 
-    // The bus can deliver a resumed Ask before our session_start handler runs.
+    emit("ui_prompt_start", {kind: "custom"}); // a generic startup dialog
+    await wait(25);
+    assert.equal(bodies.length, 0);
+    emit("ui_prompt_end", {kind: "custom"});
+
+    // A resumed Ask can open and close while an earlier startup hook is still pending.
+    emit("ui_prompt_start", {kind: "custom"});
     startAsk("resumed", {source: "ask:resume"});
-    emit("session_start");
     await until(() => bodies.at(-1)?.announce === true);
     assert.equal(bodies[0].state, "ask");
     assert.equal(bodies[0].title, directory);
     assert.equal(bodies[0].environment, "First label");
     assert.equal(Object.hasOwn(bodies[0], "directory"), false); // legacy JSON payload
     completeAsk("resumed", {result: {cancelled: true}});
+    emit("ui_prompt_end", {kind: "custom"});
     await until(() => bodies.at(-1)?.state === "ready");
+    emit("session_start");
     const afterResume = bodies.length;
     emit("ui_prompt_start", {kind: "custom"}); // e.g. /ask-settings
     await wait(25);
