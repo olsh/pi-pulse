@@ -85,3 +85,8 @@ Use Pi 1.8.x.
     that the private-IP `/health` returns 204 and both labels appear. With
     guest HTTPS instead, check health using trusted TLS and verify the labels
     with the shared token. A guest-only success is not a nested WSL test.
+12. From a permanent folder with spaces in its path, open Pi Pulse normally and check that the panel shows.
+    On a fresh Windows user, **Start with Windows** should be unchecked. Enable it, exit Pi Pulse, and sign out and
+    back in. Check that the tray icon appears, the panel stays hidden, and the receiver health endpoint returns 204.
+    With the global hotkey enabled, press it to open the panel before clicking the tray icon. Disable startup and
+    sign out and back in again; Pi Pulse should not launch.

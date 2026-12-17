@@ -41,7 +41,7 @@ public partial class App
             var options = ReceiverOptions.FromEnvironment();
             _receiver = new Receiver(options, _store);
             await _receiver.StartAsync();
-            StartDesktop();
+            StartDesktop(e.Args.Contains(WindowsStartup.TrayArgument, StringComparer.OrdinalIgnoreCase));
         }
         catch (Exception error)
         {
@@ -55,7 +55,7 @@ public partial class App
         }
     }
 
-    private void StartDesktop()
+    private void StartDesktop(bool startInTray)
     {
         var panel = new MainWindow { Topmost = DesktopPreferences.LoadAlwaysOnTop() };
         _panel = panel;
@@ -92,6 +92,7 @@ public partial class App
             DesktopPreferences.SaveShowPanelOnAsk(_showPanelOnAsk);
         };
         _menu.Items.Add(showOnAsk);
+        _menu.Items.Add(CreateWindowsStartupItem());
         var hotkeyItem = new Forms.ToolStripMenuItem($"Toggle panel with {PanelHotkey.Shortcut}");
         _menu.Items.Add(hotkeyItem);
         var keypadLights = _keypadLights = new KeypadLights();
@@ -127,17 +128,39 @@ public partial class App
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _timer.Tick += (_, _) => Refresh();
-        ShowPanel();
+        if (!startInTray) ShowPanel();
         Refresh();
         keypadLights.SetEnabled(keypadItem.Checked);
         _timer.Start();
         StartPanelHotkey(panel, hotkeyItem);
     }
 
+    private static Forms.ToolStripMenuItem CreateWindowsStartupItem()
+    {
+        var registered = WindowsStartup.ReadRegistration();
+        var item = new Forms.ToolStripMenuItem(registered.HasValue ? "Start with Windows" : "Start with Windows (unavailable)")
+        {
+            Checked = registered == true,
+            Enabled = registered.HasValue,
+        };
+        item.Click += (_, _) =>
+        {
+            var enable = !item.Checked;
+            if (WindowsStartup.TrySetEnabled(enable)) item.Checked = enable;
+            else MessageBox.Show(
+                "Pi Pulse couldn't update its Windows startup entry. Try running PiPulse.exe from a permanent folder.",
+                "Pi Pulse startup setting unavailable",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        };
+        return item;
+    }
+
     private void StartPanelHotkey(MainWindow panel, Forms.ToolStripMenuItem item)
     {
         var label = item.Text;
-        if (PresentationSource.FromVisual(panel) is not HwndSource source)
+        // A tray-only launch still needs a window handle to receive the global hotkey.
+        if (HwndSource.FromHwnd(new WindowInteropHelper(panel).EnsureHandle()) is not { } source)
         {
             item.Enabled = false;
             return;

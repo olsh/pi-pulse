@@ -8,13 +8,13 @@ original terminal; Pi Pulse cannot send answers or focus a terminal.
 
 ## Install on one Windows PC
 
-1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.8.1/PiPulse-win-x64.zip),
+1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.9.0/PiPulse-win-x64.zip),
    extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a
    separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose
    **Exit** to stop the receiver.
 2. With Pi 1.8.x, install one copy of the reporter. If switching from an older release or a local checkout, remove the
    old reporter with `pi remove <source>` (use the source shown by `pi list`). Then run
-   `pi install git:github.com/olsh/pi-pulse@v0.8.1`.
+   `pi install git:github.com/olsh/pi-pulse@v0.9.0`.
    For development, use `pi install .` from a checkout instead.
 3. Create `~/.pi/agent/extensions/pi-pulse.json` (under your custom Pi agent directory if you use one):
 
@@ -58,6 +58,18 @@ when it is first announced.
 - **Steady gray:** No session is working or waiting for input, including when none are connected.
 
 Hover over the icon to read the current status.
+
+### Start with Windows
+
+Turn on **Start with Windows** in the tray menu to launch Pi Pulse when you sign in. It's off by default. At sign-in,
+the receiver starts and the tray icon appears without opening the panel. Click the tray icon to open the panel.
+Starting `PiPulse.exe` manually when it isn't already running still opens the panel. If you move the app, turn the
+setting off and back on from its new location. Turn it off before deleting the app. Windows can also disable registered
+startup apps in **Settings → Apps → Startup**.
+
+Startup uses the Windows sign-in environment. If your receiver needs custom settings, set them for your Windows user
+rather than only in the PowerShell window you normally launch from. Don't put tokens or certificate passwords in the
+startup command.
 
 ### Global hotkey
 
