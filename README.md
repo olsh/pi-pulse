@@ -1,20 +1,21 @@
 # Pi Pulse
 
 Pi Pulse is a Windows tray panel for Pi coding-agent sessions. It shows **Ready**, **Working**, or **Ask** for each
-running Pi process, including sessions in a Hyper-V guest and WSL. Sessions waiting for input appear first. Reply in the
-original terminal; Pi Pulse cannot send answers or focus a terminal.
+interactive main session (terminal or RPC), including sessions in a Hyper-V guest and WSL. Headless runs, including
+subagents, do not appear. Sessions waiting for input appear first. Reply in the original Pi client; Pi Pulse cannot
+send answers or focus a terminal.
 
 ![Pi Pulse panel showing an Ask session above a Working session](docs/panel.png)
 
 ## Install on one Windows PC
 
-1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.9.0/PiPulse-win-x64.zip),
+1. Download [PiPulse-win-x64.zip](https://github.com/olsh/pi-pulse/releases/download/v0.9.1/PiPulse-win-x64.zip),
    extract it, and run **PiPulse.exe**. Keep the files together; the package is self-contained and doesn't require a
    separate .NET installation. Closing the panel hides it. Click the tray icon to reopen it, or right-click and choose
    **Exit** to stop the receiver.
 2. With Pi 1.8.x, install one copy of the reporter. If switching from an older release or a local checkout, remove the
    old reporter with `pi remove <source>` (use the source shown by `pi list`). Then run
-   `pi install git:github.com/olsh/pi-pulse@v0.9.0`.
+   `pi install git:github.com/olsh/pi-pulse@v0.9.1`.
    For development, use `pi install .` from a checkout instead.
 3. Create `~/.pi/agent/extensions/pi-pulse.json` (under your custom Pi agent directory if you use one):
 

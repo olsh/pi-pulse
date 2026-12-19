@@ -16,9 +16,6 @@ export default function (pi: ExtensionAPI) {
   const config = readConfig(getAgentDir(), process.env.PI_PULSE_TOKEN);
   if (!config) return;
 
-  // Pi can recreate the extension runtime on /reload, /new and /resume.
-  // Keep one ID and monotonic counters for the actual running process.
-  const instance = globals[instanceKey] ??= { id: randomUUID(), sequence: 0, askId: 0 };
   let reporter: Reporter | undefined;
   const activeAsks = new Set<string>();
   let startupCwd: string | undefined;
@@ -28,6 +25,9 @@ export default function (pi: ExtensionAPI) {
   const updateWorking = () => reporter?.setWorking(agentWorking || compacting);
   const startReporting = (cwd: string) => {
     if (reporter) return;
+    // Pi can recreate the extension runtime on /reload, /new and /resume.
+    // Keep one ID and monotonic counters for the actual running process.
+    const instance = globals[instanceKey] ??= { id: randomUUID(), sequence: 0, askId: 0 };
     // POSIX permits literal backslashes in basenames; show them without sending a path separator.
     const directory = basename(cwd).replaceAll("\\", "\uFF3C");
     folder = directory || "Pi";
@@ -36,7 +36,11 @@ export default function (pi: ExtensionAPI) {
     if (activeAsks.size) reporter.beginAsk();
     reporter.start();
   };
-  pi.on("session_start", (_event, ctx) => startReporting(ctx.cwd));
+  // Subagent runtimes can load the same extension in the same process, but
+  // have no UI. Only report interactive Pi sessions (TUI and RPC).
+  pi.on("session_start", (_event, ctx) => {
+    if (ctx.hasUI) startReporting(ctx.cwd);
+  });
   pi.on("session_info_changed", (event) => reporter?.rename(event.name || folder));
   pi.on("agent_start", () => { agentWorking = true; updateWorking(); });
   pi.on("agent_settled", () => { agentWorking = false; updateWorking(); });
@@ -52,7 +56,7 @@ export default function (pi: ExtensionAPI) {
   // A resumed Ask can finish before session_start reaches us. Generic UI spans
   // only supply the startup cwd; a confirmed pi-ask flow is still required.
   pi.on("ui_prompt_start", (_event, ctx) => {
-    if (reporter) return;
+    if (reporter || !ctx.hasUI) return;
     startupCwd = ctx.cwd;
     if (activeAsks.size) startReporting(startupCwd);
   });

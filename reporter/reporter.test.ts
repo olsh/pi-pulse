@@ -66,7 +66,7 @@ test("global extension configuration is opt-in and rejects unsafe URLs", (t) => 
     assert.equal(displayText("a😀", 2), "a");
 });
 
-test("Pi hooks ignore generic dialogs, report real pi-ask flows, and survive reload", async (t) => {
+test("Pi hooks ignore headless runs and report Ask before startup and after reload", async (t) => {
     const bodies: Payload[] = [];
     const token = "x".repeat(32);
     const rawDirectory = process.platform === "win32" ? "pi-pulse % café" : "pi-pulse % café\\docs";
@@ -102,20 +102,40 @@ test("Pi hooks ignore generic dialogs, report real pi-ask flows, and survive rel
 
     let title: string | undefined;
     type Callback = (...args: unknown[]) => unknown;
-    const handlers = new Map<string, Callback>();
-    const events = createEventBus();
-    const fakePi = {on: (name: string, handler: Callback) => handlers.set(name, handler), getSessionName: () => title, events};
-    const emit = (name: string, event: object = {}) =>
-        assert.equal(handlers.get(name)?.(event, {cwd}), undefined, name);
-    const startAsk = (flowId: string, data: object = {}) =>
-        events.emit("@eko24ive/pi-ask:started", {version: 1, flowId, ...data});
-    const completeAsk = (flowId: string, data: object = {}) =>
-        events.emit("@eko24ive/pi-ask:completed", {version: 1, flowId, ...data});
-    t.after(() => emit("session_shutdown"));
-    extension(fakePi as unknown as ExtensionAPI);
+    const runtime = (mode: "tui" | "rpc" | "print" | "json", getSessionName: () => string | undefined) => {
+        const handlers = new Map<string, Callback>();
+        const events = createEventBus();
+        const pi = {on: (name: string, handler: Callback) => handlers.set(name, handler), getSessionName, events};
+        const ctx = {cwd, mode, hasUI: mode === "tui" || mode === "rpc"};
+        const emit = (name: string, event: object = {}) =>
+            assert.equal(handlers.get(name)?.(event, ctx), undefined, name);
+        const startAsk = (flowId: string, data: object = {}) =>
+            events.emit("@eko24ive/pi-ask:started", {version: 1, flowId, ...data});
+        const completeAsk = (flowId: string, data: object = {}) =>
+            events.emit("@eko24ive/pi-ask:completed", {version: 1, flowId, ...data});
+        t.after(() => emit("session_shutdown"));
+        return {pi: pi as unknown as ExtensionAPI, handlers, emit, startAsk, completeAsk};
+    };
+    const {pi: fakePi, handlers, emit, startAsk, completeAsk} = runtime("tui", () => title);
+    extension(fakePi);
     assert.equal(handlers.size, 0);
     configure({url, label: "First label"});
-    extension(fakePi as unknown as ExtensionAPI);
+    extension(fakePi);
+
+    // A subagent can load this extension in the same process and has its own event bus.
+    const worker = runtime("print", () => "Subagent");
+    extension(worker.pi);
+    worker.emit("ui_prompt_start", {kind: "custom"});
+    worker.startAsk("headless-startup");
+    await wait(25);
+    assert.equal(bodies.length, 0, "headless startup must not announce Ask before session_start");
+    worker.emit("session_start");
+    worker.emit("agent_start");
+
+    const json = runtime("json", () => "JSON run");
+    extension(json.pi);
+    json.emit("session_start");
+    json.emit("agent_start");
 
     emit("ui_prompt_start", {kind: "custom"}); // a generic startup dialog
     await wait(25);
@@ -175,7 +195,7 @@ test("Pi hooks ignore generic dialogs, report real pi-ask flows, and survive rel
     await until(() => bodies.at(-1)?.title === title);
     emit("session_shutdown");
     configure({url, label: "Reloaded label"});
-    extension(fakePi as unknown as ExtensionAPI);
+    extension(fakePi);
     const before = bodies.length;
     emit("session_start");
     await until(() => bodies.length > before);
@@ -208,6 +228,15 @@ test("Pi hooks ignore generic dialogs, report real pi-ask flows, and survive rel
     assert.equal(bodies.at(-1)?.state, "working");
     emit("agent_settled");
     await until(() => bodies.at(-1)?.state === "ready");
+
+    const beforeRpc = bodies.length;
+    const rpc = runtime("rpc", () => "RPC main");
+    extension(rpc.pi);
+    emit("session_shutdown");
+    rpc.emit("session_start");
+    await until(() => bodies.length > beforeRpc);
+    assert.equal(bodies.at(-1)?.title, "RPC main");
+    assert.ok(bodies.every(body => !["Subagent", "JSON run"].includes(String(body.title))));
 });
 
 test("a stalled receiver holds at most one request; the latest state wins", async (t) => {

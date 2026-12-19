@@ -90,3 +90,6 @@ Use Pi 1.8.x.
     back in. Check that the tray icon appears, the panel stays hidden, and the receiver health endpoint returns 204.
     With the global hotkey enabled, press it to open the panel before clicking the tray icon. Disable startup and
     sign out and back in again; Pi Pulse should not launch.
+13. In an interactive Pi session, launch a headless subagent that loads the Pi Pulse reporter. Keep it running for
+    at least one heartbeat (five seconds). Check that the main session still updates and that no subagent row or
+    Ask alert appears.
